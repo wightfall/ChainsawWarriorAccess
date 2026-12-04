@@ -63,6 +63,26 @@ namespace CWAccess.Tests
         }
 
         [Fact]
+        public void NumbersTypedOutOfRangeAreBroughtIntoRange()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "CWAccess.ini"), "TimeEveryMinutes = -5\nCueVolume = 500\nCue.Move = -20\n");
+                Settings.ResetAll();
+                Settings.Load(dir);
+                Assert.Equal(0, Settings.TimeEveryMinutes.Value);
+                Assert.Equal(100, Settings.CueVolume.Value);
+                Assert.Equal(0, Settings.CueVolumes[Cue.Move].Value);
+            }
+            finally
+            {
+                Settings.ResetAll();
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public void EveryCueHasAVolumeSetting()
         {
             foreach (Cue c in Enum.GetValues(typeof(Cue))) Assert.True(Settings.CueVolumes.ContainsKey(c));

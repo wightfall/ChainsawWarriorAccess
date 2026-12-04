@@ -1,62 +1,91 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace CWAccess.Speech
 {
     /// <summary>
     /// Front door for all speech. Picks NVDA when it runs, otherwise the SAPI/JAWS helper,
     /// keeps a history of everything spoken and lets callers queue or interrupt.
+    /// <para>
+    /// Every call into the screen reader runs on a speech thread of its own. NVDA's controller calls wait until NVDA
+    /// has handled them; when NVDA is busy with a key the game also got (Shift silences speech, Tab makes NVDA look at
+    /// the focused window, which is the game) the game would stand still meanwhile, sometimes for seconds.
+    /// </para>
     /// </summary>
     internal static class Speaker
     {
         private static readonly NvdaBackend nvda = new NvdaBackend();
         private static HostBackend host;
-        private static ISpeechBackend current;
-        private static float nextCheck;
+        private static volatile ISpeechBackend current;
         private static string lastSpoken = string.Empty;
         private static float lastSpokenTime;
 
+        // Shared with the speech thread; guarded by gate.
+        private static readonly object gate = new object();
+        private static readonly SpeechQueue queue = new SpeechQueue();
+        private static bool detectRequested;
+        private static bool quit;
+        private static Thread worker;
+        private static volatile bool forceHost;
+        private static volatile bool announceBackend;
+
         public const int HistorySize = 100;
+
+        /// <summary>How often the speech thread checks whether NVDA was started or closed.</summary>
+        private const int CheckMilliseconds = 5000;
 
         /// <summary>Everything spoken, newest last.</summary>
         public static readonly List<string> History = new List<string>();
 
-        public static string BackendName => current != null ? current.Name : "none";
+        public static string BackendName
+        {
+            get
+            {
+                ISpeechBackend b = current;
+                return b != null ? b.Name : "none";
+            }
+        }
 
         public static void Initialize(string pluginDir)
         {
             nvda.Load(pluginDir);
             host = new HostBackend(pluginDir);
-            Detect();
+            // The first choice is made before the game shows anything, so the first line already has a voice.
+            Choose();
+            worker = new Thread(Run) { IsBackground = true, Name = "CWAccess speech" };
+            worker.Start();
         }
-
-        private static bool forceHost;
 
         /// <summary>Testing: "host" uses the SAPI/JAWS helper even when NVDA runs; anything else goes back to automatic.</summary>
         public static void Force(string which)
         {
             forceHost = which == "host";
-            Detect();
+            Detect(announce: true);
         }
 
-        /// <summary>Choose the backend again (NVDA may have been started or closed).</summary>
-        public static void Detect()
+        /// <summary>Choose the backend again (NVDA may have been started or closed); says the result when announce.</summary>
+        public static void Detect(bool announce = false)
         {
-            if (forceHost && host != null && host.IsAvailable()) current = host;
-            else if (nvda.IsAvailable()) current = nvda;
-            else if (host != null && host.IsAvailable()) current = host;
-            else current = null;
-            Log.Info("Speech backend: " + BackendName);
+            lock (gate)
+            {
+                detectRequested = true;
+                if (announce) announceBackend = true;
+                Monitor.Pulse(gate);
+            }
         }
 
-        /// <summary>Called every frame: re-checks NVDA every few seconds so starting or closing it while playing works.</summary>
+        /// <summary>Called every frame on the game thread: says which voice is in use after F12.</summary>
         public static void Tick(float now)
         {
-            if (now < nextCheck || forceHost) return;
-            nextCheck = now + 5f;
-            bool nvdaUp = nvda.IsAvailable();
-            if (nvdaUp && current != nvda) Detect();
-            else if (!nvdaUp && current == nvda) Detect();
+            if (!announceBackend) return;
+            lock (gate)
+            {
+                // Still choosing: wait for the speech thread.
+                if (detectRequested) return;
+                announceBackend = false;
+            }
+            Say(Loc.Get("speech_using", BackendName));
         }
 
         /// <summary>Speak text, cutting off whatever is being said.</summary>
@@ -83,29 +112,121 @@ namespace CWAccess.Speech
             History.Add(text);
             if (History.Count > HistorySize) History.RemoveAt(0);
             Log.Speech(text);
-            if (current == null) return;
-            try
+            lock (gate)
             {
-                if (!current.Speak(text, interrupt))
-                {
-                    Detect();
-                    if (current != null) current.Speak(text, interrupt);
-                }
-            }
-            catch (Exception e)
-            {
-                Log.Error("Speech failed: " + e.Message);
+                queue.Add(text, interrupt);
+                Monitor.Pulse(gate);
             }
         }
 
         public static void Stop()
         {
-            if (current != null) current.Stop();
+            lock (gate)
+            {
+                queue.Stop();
+                Monitor.Pulse(gate);
+            }
         }
 
         public static void Shutdown()
         {
+            lock (gate)
+            {
+                quit = true;
+                queue.Clear();
+                Monitor.Pulse(gate);
+            }
+            try
+            {
+                if (worker != null) worker.Join(500);
+            }
+            catch (Exception)
+            {
+                // Shutting down.
+            }
             if (host != null) host.Dispose();
+        }
+
+        /// <summary>The speech thread: says what is queued, and every few seconds checks whether NVDA came or went.</summary>
+        private static void Run()
+        {
+            int nextCheck = Environment.TickCount + CheckMilliseconds;
+            while (true)
+            {
+                SpeechCommand command = default(SpeechCommand);
+                bool have;
+                bool detect;
+                lock (gate)
+                {
+                    while (!quit && !detectRequested && queue.Count == 0)
+                    {
+                        int wait = nextCheck - Environment.TickCount;
+                        if (wait <= 0) break;
+                        Monitor.Wait(gate, wait);
+                    }
+                    if (quit) return;
+                    detect = detectRequested;
+                    have = !detect && queue.TryTake(out command);
+                }
+                try
+                {
+                    if (detect)
+                    {
+                        Choose();
+                        lock (gate) detectRequested = false;
+                        nextCheck = Environment.TickCount + CheckMilliseconds;
+                    }
+                    else if (have)
+                    {
+                        Perform(command);
+                    }
+                    else if (Environment.TickCount - nextCheck >= 0)
+                    {
+                        nextCheck = Environment.TickCount + CheckMilliseconds;
+                        Recheck();
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Speech thread: " + e.Message);
+                }
+            }
+        }
+
+        private static void Perform(SpeechCommand command)
+        {
+            ISpeechBackend b = current;
+            if (b == null) return;
+            if (command.Text == null)
+            {
+                if (command.Cancel) b.Stop();
+                return;
+            }
+            if (b.Speak(command.Text, command.Cancel)) return;
+            // The screen reader went away: find another voice and say the line there.
+            Choose();
+            b = current;
+            if (b != null) b.Speak(command.Text, command.Cancel);
+        }
+
+        /// <summary>NVDA started or closed while playing: switch voices.</summary>
+        private static void Recheck()
+        {
+            if (forceHost) return;
+            bool nvdaUp = nvda.IsAvailable();
+            ISpeechBackend b = current;
+            if (nvdaUp != (b == nvda)) Choose();
+        }
+
+        private static void Choose()
+        {
+            ISpeechBackend next;
+            if (forceHost && host != null && host.IsAvailable()) next = host;
+            else if (nvda.IsAvailable()) next = nvda;
+            else if (host != null && host.IsAvailable()) next = host;
+            else next = null;
+            current = next;
+            Log.Info("Speech backend: " + BackendName);
         }
     }
 }

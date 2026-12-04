@@ -8,6 +8,8 @@ namespace CWAccess
     internal static class Log
     {
         private static StreamWriter writer;
+        // The speech thread logs too.
+        private static readonly object gate = new object();
 
         /// <summary>When on, every spoken line is also written to the log (setting LogSpeech).</summary>
         public static bool LogSpeech = true;
@@ -29,14 +31,18 @@ namespace CWAccess
 
         private static void Write(string level, string msg)
         {
-            if (writer == null) return;
-            try
+            string line = DateTime.Now.ToString("HH:mm:ss.fff") + " [" + level + "] " + msg;
+            lock (gate)
             {
-                writer.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff") + " [" + level + "] " + msg);
-            }
-            catch (Exception)
-            {
-                // Disk full or file locked: logging is optional.
+                if (writer == null) return;
+                try
+                {
+                    writer.WriteLine(line);
+                }
+                catch (Exception)
+                {
+                    // Disk full or file locked: logging is optional.
+                }
             }
         }
 
@@ -62,15 +68,18 @@ namespace CWAccess
 
         public static void Close()
         {
-            try
+            lock (gate)
             {
-                if (writer != null) writer.Close();
+                try
+                {
+                    if (writer != null) writer.Close();
+                }
+                catch (Exception)
+                {
+                    // Shutting down.
+                }
+                writer = null;
             }
-            catch (Exception)
-            {
-                // Shutting down.
-            }
-            writer = null;
         }
     }
 }

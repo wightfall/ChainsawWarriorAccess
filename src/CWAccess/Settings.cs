@@ -35,6 +35,9 @@ namespace CWAccess
 
         public T Default => defaultValue;
 
+        /// <summary>Puts a value read from the file into range (a number typed by hand, for example).</summary>
+        public System.Func<T, T> Fix { get; set; }
+
         public T Value
         {
             get => value;
@@ -49,7 +52,8 @@ namespace CWAccess
         {
             try
             {
-                value = (T)Convert.ChangeType(text, typeof(T), System.Globalization.CultureInfo.InvariantCulture);
+                T v = (T)Convert.ChangeType(text, typeof(T), System.Globalization.CultureInfo.InvariantCulture);
+                value = Fix != null ? Fix(v) : v;
             }
             catch (Exception)
             {
@@ -106,7 +110,7 @@ namespace CWAccess
             "Read the whole card text when a card is turned over (off: only its name and kind; press C for the rest).");
 
         public static readonly Setting<int> TimeEveryMinutes = new Setting<int>("TimeEveryMinutes", 10,
-            "Say the time left whenever it passes a multiple of this many minutes (0 = never).");
+            "Say the time left whenever it passes a multiple of this many minutes (0 = never).") { Fix = v => Clamp(v, 0, 60) };
 
         public static readonly Setting<bool> ReadTutorials = new Setting<bool>("ReadTutorials", true,
             "Read the tutorial boxes that point at parts of the screen.");
@@ -122,7 +126,7 @@ namespace CWAccess
             "Play short sounds for moving, edges, cards, enemies, dice, damage and more.");
 
         public static readonly Setting<int> CueVolume = new Setting<int>("CueVolume", 70,
-            "Overall volume of the sound cues, 0 to 100.");
+            "Overall volume of the sound cues, 0 to 100.") { Fix = v => Clamp(v, 0, 100) };
 
         // ---- Debug
         public static readonly Setting<bool> LogSpeech = new Setting<bool>("LogSpeech", true,
@@ -142,9 +146,14 @@ namespace CWAccess
             var d = new Dictionary<Audio.Cue, Setting<int>>();
             foreach (Audio.Cue c in Enum.GetValues(typeof(Audio.Cue)))
             {
-                d[c] = new Setting<int>("Cue." + c, 100, "Volume of the " + c + " sound, 0 to 100.");
+                d[c] = new Setting<int>("Cue." + c, 100, "Volume of the " + c + " sound, 0 to 100.") { Fix = v => Clamp(v, 0, 100) };
             }
             return d;
+        }
+
+        private static int Clamp(int v, int min, int max)
+        {
+            return v < min ? min : v > max ? max : v;
         }
 
         public static void Load(string dir)

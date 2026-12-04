@@ -181,7 +181,6 @@ namespace CWAccess.Game
         {
             CUIScreen hud = G.Hud;
             if (hud == null) return;
-            Transform t = hud.transform.FindChild("GUILayer");
             GameObject pause = FindChildNamed(hud.transform, "Button_Pause");
             if (pause != null)
             {
@@ -274,7 +273,7 @@ namespace CWAccess.Game
                     Speaker.Say(Status.TimeText(G.Game.GameTime));
                     return true;
                 case KeyCode.C:
-                    Speaker.Say(shift ? CardDetails() : CardDetails());
+                    Speaker.Say(CardDetails());
                     return true;
                 case KeyCode.N:
                     Speaker.Say(Status.Deck());

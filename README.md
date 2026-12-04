@@ -7,6 +7,8 @@ end screen and achievements, plus a settings panel, sound cues and an English an
 
 The mod speaks through **NVDA** directly, through **JAWS** when it runs, and through **Windows SAPI** voices otherwise.
 Braille displays get the same text through NVDA.
+Speech is sent from a thread of its own, so a screen reader that is busy (for example with Tab or Shift, which
+NVDA also handles) never holds up the game.
 
 ## Installing
 

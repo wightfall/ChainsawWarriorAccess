@@ -97,8 +97,8 @@ namespace CWAccess
                     SettingsPanel.Open();
                     return;
                 case KeyCode.F12:
-                    Speaker.Detect();
-                    Speaker.Say(Loc.Get("speech_using", Speaker.BackendName));
+                    // The speech thread looks for the screen reader again and the result is said when it is known.
+                    Speaker.Detect(announce: true);
                     return;
                 case KeyCode.F5:
                     if (ctx != null) Navigator.AnnounceScreen(interrupt: true);
