@@ -82,6 +82,10 @@ namespace CWAccess.Tests
             Achievements.ResetForTests();
             GameText.ResetForTests();
             GameWatcher.ResetForTests();
+            DebugCommands.ResetForTests();
+            Perf.ResetForTests();
+            R.ResetForTests();
+            Log.ResetForTests();
             FakeGame.Clear();
         }
     }
