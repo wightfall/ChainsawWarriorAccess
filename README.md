@@ -95,6 +95,25 @@ mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escap
 | Shift+E | Open the game's equipment card screen |
 | L | Game log: everything that happened, newest last |
 
+### Setup window
+
+`CWAccess-Setup.exe` is a standard Windows window. The focus starts in the **Events** box. Each new event is read out
+as it happens (on Windows 10 version 1709 or later), and your place in the box stays where you left it, so you can
+read the events again with the arrow keys at your own pace.
+
+| Key | Action |
+|-----|--------|
+| Tab / Shift+Tab | Setup language, the two check boxes, Events, then the buttons row by row |
+| Up / Down in Setup language | Hear the languages; **Enter** (or leaving the box) switches the setup to the chosen one |
+| Alt+L / Alt+E | Go to the Setup language box / the Events box |
+| Alt+M / Alt+S | Tick or untick **Use the setup language for the mod in the game** / **Start Chainsaw Warrior after installing** (both act when you install or update) |
+| Alt+I, C, F, G, U, R, O | Install or update, Check for updates, Choose game folder, Start the game now, Uninstall, Read me, Close |
+| Escape | Close. During an install it first asks whether to stop the download, and while the files are written it waits a few seconds |
+| In the update question: Alt+W, Enter, Escape | What's new (the notes, focused first), Yes, No |
+
+In Thai the letters are Thai: ภ, ม, ร, เ for the boxes; ต, ห, ล, ก, ถ, อ, ป for the buttons; ม, ใ, ไ in the update
+question.
+
 ## What is spoken automatically
 
 - Every message of the game's message box (encounters, rolls needed, results, tutorials).
@@ -254,7 +273,8 @@ Projects:
   explanation for every kind of choice the game has, the names and descriptions of all 23 achievements, the
   position in lists, a partly translated future language (every missing or broken line in English) and how fast a
   language loads and is spoken, the installer (a real install, update
-  and uninstall on a copy of the game's DLL, the setup replacing itself while it runs from the game folder, and its read-only events and What's new boxes), and
+  and uninstall on a copy of the game's DLL, the setup replacing itself while it runs from the game folder, its read-only events and What's new boxes, and the
+  setup window's names, descriptions, Tab order, language box and access keys in every language), and
   checks that every part of the game the mod reaches by name still exists. `CWACCESS_UPDATE_LANGUAGES=1` rewrites
   `Languages\template.txt` after adding texts and puts every language file back into its groups.
 
