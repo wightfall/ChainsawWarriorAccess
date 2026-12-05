@@ -32,12 +32,20 @@ When you start the game from Steam, a small window called **Chainsaw Warrior Con
 The setup is copied to `CWAccess\CWAccess-Setup.exe` in the game folder. Run it any time: it checks GitHub, and when a
 newer version exists it shows **What's new** (a read-only text box you read line by line with the arrow keys, the cursor starting on its
 first line) before the **Yes** and **No** buttons.
-If Steam updates the game or you use "Verify integrity of game files", run the setup again.
+
+**After a Steam update** of the game, or Steam's "Verify integrity of game files", the game starts without the mod:
+Steam puts back the game's own `Assembly-CSharp.dll`, and with it goes the one line that starts the mod, so nothing in
+the game can tell you. Run the setup again. It says "The game no longer starts the mod" and asks whether to set the mod
+up again; Yes adds the line back with the mod's files that are already there (your settings are kept, nothing is
+downloaded). `CWAccess-Setup.exe --quiet` does the same without asking (it also reinstalls the setup's own version).
 
 ### Uninstalling
 
-Run `CWAccess\CWAccess-Setup.exe` and press **Uninstall** (it asks whether to keep your settings).
-From a command prompt: `CWAccess-Setup.exe --quiet --uninstall`.
+Run `CWAccess\CWAccess-Setup.exe` and press **Uninstall** (it asks first, then whether to keep your settings).
+`CWAccess-Setup.exe --uninstall` opens the setup ready to uninstall and asks the same questions;
+`CWAccess-Setup.exe --quiet --uninstall` uninstalls without a window and keeps your settings (`CWAccess.ini` and
+`strings.txt`). A file that is in use, such as the setup itself when it runs from the `CWAccess` folder, is left in
+place and named in the Events; delete it afterwards.
 
 ### How the setup works
 
@@ -48,7 +56,40 @@ Your original file is kept as `Assembly-CSharp.dll.cwaccess-original` and is put
 Nothing else in the game is changed. If the mod fails to start, the reason is in `CWAccess\boot.log`
 and the game runs normally without it.
 
-Setup command line: `CWAccess-Setup.exe [--quiet] [--install | --uninstall] [--game "folder"] [--mod-language th] [--start-game]`.
+The setup checks before it changes anything: a missing file, a game version it does not know, or a mod file that
+another program holds open stops it with the game as it was, so an update never leaves old and new files mixed.
+A line of a translation that the setup cannot use (a stray `{`, or placeholders that differ from English) is shown in
+English, and named with the reason in the setup log, `%TEMP%\CWAccess-Setup.log`.
+
+#### Command line
+
+`CWAccess-Setup.exe [--quiet] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
+
+| Option | Also written | What it does |
+|--------|--------------|--------------|
+| `--install` | `/install`, `-install` | Installs or updates at once, without asking first. |
+| `--uninstall` | `/uninstall`, `-uninstall` | Opens the setup ready to uninstall and asks first; with `--quiet`, uninstalls without asking and keeps your settings. |
+| `--quiet` | `/quiet`, `-quiet`, `--s`, `/s`, `-s` | No window: installs or updates from the package built into the setup (run from an extracted release zip, it sets up the loader for the files already there), or uninstalls with `--uninstall`. |
+| `--game "folder"` | `/game`, `-game` | The game folder, the one with `CWSteamPC.exe`. Without it the setup looks in its own folder, the folder above it, then Steam's libraries. A folder that is not the game's is never swapped for another copy: the window says so, quiet mode stops with exit code 2. |
+| `--mod-language code` | `/mod-language`, `-mod-language` | The mod's language in the game (`th`, `en`, `auto`), written to `CWAccess.ini`; the window also uses it for itself and ticks "Use this language for the mod". |
+| `--start-game` | `/start-game`, `-start-game` | After installing, starts the game through Steam and presses Play in its settings window. |
+
+Options are not case-sensitive. Do not end the folder with a backslash: in `"D:\Games\ChainsawWarrior\"` Windows reads
+the last quote as part of the folder.
+
+Quiet mode prints what it does in English (seen only when redirected, for example
+`CWAccess-Setup.exe --quiet > setup.txt`) and writes it to `%TEMP%\CWAccess-Setup.log`. To wait for it and read its
+exit code: `start /wait CWAccess-Setup.exe --quiet` then `echo %ERRORLEVEL%` in a command prompt, or
+`(Start-Process CWAccess-Setup.exe --quiet -Wait -PassThru).ExitCode` in PowerShell.
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | Done (also when there was nothing to uninstall). |
+| 1 | Another error, named in the log: for example a mod file in use, or a `--mod-language` that is not a language code (then nothing is changed). |
+| 2 | Chainsaw Warrior was not found, or the `--game` folder has no `CWSteamPC.exe`. |
+| 3 | The game is running: close it first. |
+| 4 | Nothing to install: the setup has no package built in, and the mod's files are not in the game folder. |
+| 5 | Windows did not allow writing to the game folder: run the setup as administrator. |
 
 ## Keys
 
