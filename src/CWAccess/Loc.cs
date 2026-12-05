@@ -17,6 +17,11 @@ namespace CWAccess
         {
             ["mod_loaded"] = "Chainsaw Warrior Access loaded. Press F1 for keys.",
             ["speech_using"] = "Speech through {0}.",
+            ["speech_backend_nvda"] = "NVDA",
+            ["speech_backend_helper"] = "JAWS or the Windows voice",
+            ["speech_backend_jaws"] = "JAWS",
+            ["speech_backend_sapi"] = "the Windows voice",
+            ["speech_backend_none"] = "nothing: no voice was found",
             ["lang_reloaded"] = "Language file reloaded: {0}.",
             ["dump_done"] = "Screen written to the log.",
             ["and"] = "and",
