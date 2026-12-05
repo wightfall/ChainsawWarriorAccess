@@ -179,38 +179,104 @@ namespace CWAccess.Installer
 
         private async Task StartAsync()
         {
-            ModInstaller.RemoveOldCopies(Application.ExecutablePath);
-            gameDir = FindGameFolder();
-            FillLanguages();
-            events.Focus();
-            events.ToTop();
-            DescribeState();
-            UpdateButtons();
-            if (options.InstallNow)
+            try
             {
-                await InstallAsync();
-                return;
+                ModInstaller.RemoveOldCopies(Application.ExecutablePath);
+                gameDir = FindGameFolder();
+                try
+                {
+                    FillLanguages();
+                }
+                catch (Exception ex)
+                {
+                    // A language file that cannot be read (open in another program, say) must not stop the setup.
+                    SetupLog.Write("Could not list the setup's languages: " + ex.Message);
+                }
+                events.Focus();
+                events.ToTop();
+                DescribeState();
+                UpdateButtons();
+                if (options.Uninstall)
+                {
+                    // --uninstall without --quiet: the window opens ready to uninstall and asks first, as the button does.
+                    if (gameDir == null) Event(SetupText.T("ev_uninstall_no_game", "To uninstall, press Choose game folder, select the game's folder, then press Uninstall."));
+                    else if (!Installer.HasModFiles) Event(SetupText.T("ev_nothing_to_uninstall", "There is nothing to uninstall: the mod is not installed in this game folder."));
+                    else OnUninstall(this, EventArgs.Empty);
+                    return;
+                }
+                if (options.InstallNow)
+                {
+                    await InstallAsync();
+                    return;
+                }
+                LoaderState state = gameDir != null ? Installer.CheckLoader() : LoaderState.Off;
+                if (state == LoaderState.Gone || state == LoaderState.BootMissing)
+                {
+                    // A Steam update or "Verify integrity of game files" puts back the game's own Assembly-CSharp.dll and so
+                    // removes the call that starts the mod; nothing in the game can notice. The mod's files are still here,
+                    // so only the loader is set up again (a full install could replace a newer mod with this setup's one).
+                    if (MessageBox.Show(this, SetupText.T("ask_set_up_again", "Chainsaw Warrior no longer starts Chainsaw Warrior Access (Steam updates and Verify integrity of game files remove the mod's loader). Set the mod up again now? Your settings are kept."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    {
+                        ModInstaller inst = Installer;
+                        SetBusy(true);
+                        try
+                        {
+                            await Task.Run(() => inst.SetUpLoader(Event));
+                            SetBusy(false);
+                            Event(SetupText.T("ev_set_up_again", "Chainsaw Warrior Access is set up again. Start the game as usual."));
+                        }
+                        catch (Exception ex)
+                        {
+                            SetBusy(false);
+                            Event(SetupText.F("err_set_up_again", "Could not set the mod up again: {0}", ex.Message));
+                            if (ex is UnauthorizedAccessException) OfferElevation();
+                        }
+                    }
+                    else
+                    {
+                        Event(SetupText.T("ev_set_up_later", "The mod stays off in the game until it is set up again: run this program again, or press Install or update."));
+                    }
+                }
+                await CheckOnlineAsync(interactive: false);
             }
-            await CheckOnlineAsync(interactive: false);
+            catch (Exception ex)
+            {
+                // This runs from the window's Shown event, where an error would end the setup with Windows' error box.
+                SetupLog.Write("Start: " + ex);
+                Event(SetupText.F("err_start", "Something went wrong while starting: {0}", ex.Message));
+            }
         }
 
         private string FindGameFolder()
         {
-            if (options.GameDir != null && ModInstaller.IsGameFolder(options.GameDir)) return options.GameDir;
-            string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
-            return ModInstaller.FindGame(new[] { exeDir, Path.GetDirectoryName(exeDir) });
+            // A folder given with --game is used only when it is a game folder; no other copy of the game is looked for then.
+            return ModInstaller.ResolveGameFolder(options.GameDir, Application.ExecutablePath);
         }
 
         private void DescribeState()
         {
             if (gameDir == null)
             {
+                if (options.GameDir != null) Event(SetupText.F("ev_game_arg_wrong", "The folder given with --game does not contain CWSteamPC.exe: {0}", options.GameDir));
                 Event(SetupText.T("ev_no_game", "Chainsaw Warrior was not found. Press Choose game folder and select the folder that contains CWSteamPC.exe."));
             }
             else
             {
+                ModInstaller inst = Installer;
                 Event(SetupText.F("ev_game", "Game folder: {0}", gameDir));
-                Event(SetupText.F("ev_installed", "Installed mod version: {0}.", Versions.Show(Installer.InstalledVersion)));
+                Event(SetupText.F("ev_installed", "Installed mod version: {0}.", Versions.Show(inst.InstalledVersion)));
+                switch (inst.CheckLoader())
+                {
+                    case LoaderState.Gone:
+                        Event(SetupText.T("ev_loader_gone", "The game no longer starts the mod: Steam updated the game or checked its files, which removes the mod's loader."));
+                        break;
+                    case LoaderState.BootMissing:
+                        Event(SetupText.T("ev_boot_missing", "CWAccess.Boot.dll is missing from the game's Managed folder, so the game may not work until the mod is set up again or uninstalled."));
+                        break;
+                    case LoaderState.Unreadable:
+                        Event(SetupText.T("ev_game_unreadable", "The game's Assembly-CSharp.dll could not be read. If the game does not start, use Steam's Verify integrity of game files."));
+                        break;
+                }
             }
             Event(HasPayload
                 ? SetupText.F("ev_contains", "This setup contains version {0}.", Versions.Show(OwnVersion))
