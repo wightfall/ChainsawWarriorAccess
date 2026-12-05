@@ -59,8 +59,14 @@ namespace CWAccess.Speech
         private bool gaveUp;
         private bool disposed;
 
+        // Voice reports so far: a new one is the answer to "?".
+        private int voiceReports;
+
         /// <summary>How long a new helper may take to say which voice it found, in milliseconds.</summary>
         internal int StartWait = 3000;
+
+        /// <summary>How long a helper without a voice may take to answer "?", in milliseconds.</summary>
+        internal int QueryWait = 500;
 
         public HostBackend(string pluginDir)
             : this(report => HelperProcess.Start(Path.Combine(pluginDir, ExeName), report))
@@ -105,10 +111,27 @@ namespace CWAccess.Speech
         public bool IsAvailable()
         {
             if (!EnsureStarted()) return false;
-            if (Voice != "none") return true;
-            // It had no voice when it last said: ask again (JAWS may have started since).
-            Send("?");
-            return Voice != "none";
+            int before;
+            lock (gate)
+            {
+                if (voice != "none") return true;
+                before = voiceReports;
+            }
+            // It had no voice when it last said: ask again (JAWS may have started since). The answer comes on the
+            // reader thread; wait a moment for it, so this choice already uses it. Only a voiceless helper is asked,
+            // and it answers at once, so a voice in use is not held up.
+            if (!Send("?")) return false;
+            lock (gate)
+            {
+                int until = Environment.TickCount + QueryWait;
+                while (voiceReports == before && !ended)
+                {
+                    int left = until - Environment.TickCount;
+                    if (left <= 0) break;
+                    Monitor.Wait(gate, left);
+                }
+                return !ended && voice != "none";
+            }
         }
 
         public bool Speak(string text, bool interrupt)
@@ -304,6 +327,7 @@ namespace CWAccess.Speech
                 if (line.StartsWith("voice ", StringComparison.Ordinal))
                 {
                     voice = VoiceWord(line);
+                    voiceReports++;
                     problem = voice == "none";
                     if (!problem) startsWithoutVoice = 0;
                     if (line != lastVoiceReport) note = line;

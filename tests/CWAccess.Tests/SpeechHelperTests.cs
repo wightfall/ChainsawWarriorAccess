@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using CWAccess.Speech;
 using Xunit;
 
@@ -76,7 +78,7 @@ namespace CWAccess.Tests
                 if (endAtOnce) p.Crash(3);
                 else if (firstReport != null) report(firstReport);
                 return p;
-            }) { StartWait = 0 };
+            }) { StartWait = 0, QueryWait = 0 };
         }
 
         [Fact]
@@ -137,6 +139,45 @@ namespace CWAccess.Tests
             Assert.Equal(Loc.Get("speech_backend_jaws"), helper.SpokenName);
             Assert.True(helper.Speak("Hello", true));
             Assert.Equal("S Hello", started[0].Lines.Last());
+        }
+
+        [Fact]
+        public void AnAnswerThatComesAMomentLaterIsUsedAtOnce()
+        {
+            firstReport = "voice none: JAWS is not running; no Windows (SAPI) voice is installed";
+            HostBackend helper = Backend();
+            Assert.False(helper.IsAvailable());
+            HelperStub stub = started[0];
+            Thread answering = null;
+            // JAWS has started: the helper answers the question on its own thread, a moment later.
+            stub.Answer = line =>
+            {
+                if (line != "?") return null;
+                answering = new Thread(() =>
+                {
+                    Thread.Sleep(50);
+                    stub.Report("voice jaws");
+                });
+                answering.Start();
+                return null;
+            };
+            helper.QueryWait = 5000;
+            var clock = Stopwatch.StartNew();
+            Assert.True(helper.IsAvailable());
+            Assert.True(clock.ElapsedMilliseconds < 5000);
+            answering.Join();
+            Assert.Equal("jaws", helper.Voice);
+        }
+
+        [Fact]
+        public void AHelperThatDoesNotAnswerHoldsTheChoiceUpOnlyBriefly()
+        {
+            firstReport = "voice none: JAWS is not running; no Windows (SAPI) voice is installed";
+            HostBackend helper = Backend();
+            helper.QueryWait = 100;
+            var clock = Stopwatch.StartNew();
+            Assert.False(helper.IsAvailable());
+            Assert.True(clock.ElapsedMilliseconds < 2000, "took " + clock.ElapsedMilliseconds + " ms");
         }
 
         [Fact]
