@@ -63,7 +63,7 @@ namespace CWAccess.Installer
         /// <summary>Switches language; false when there is no file for it (then nothing changes).</summary>
         public static bool Use(string gameDir, string code)
         {
-            if (string.IsNullOrEmpty(code) || code == "en")
+            if (string.IsNullOrEmpty(code) || string.Equals(code, "en", StringComparison.OrdinalIgnoreCase))
             {
                 table = new Dictionary<string, string>();
                 Current = "en";
@@ -90,8 +90,15 @@ namespace CWAccess.Installer
                     foreach (string path in Directory.GetFiles(dir, "*.txt"))
                     {
                         string code = Path.GetFileNameWithoutExtension(path);
-                        if (code == "template" || code == "en") continue;
-                        found[code] = Name(File.ReadAllText(path, Encoding.UTF8), code);
+                        if (string.Equals(code, "template", StringComparison.OrdinalIgnoreCase) || string.Equals(code, "en", StringComparison.OrdinalIgnoreCase)) continue;
+                        try
+                        {
+                            found[code] = Name(File.ReadAllText(path, Encoding.UTF8), code);
+                        }
+                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                        {
+                            // A file being saved or locked: the window still opens, without that language.
+                        }
                     }
                 }
             }
@@ -111,7 +118,14 @@ namespace CWAccess.Installer
             if (gameDir != null)
             {
                 string path = Path.Combine(gameDir, ModInstaller.ModFolder, "Languages", code + ".txt");
-                if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
+                try
+                {
+                    if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // Locked or unreadable: the built-in copy, if there is one.
+                }
             }
             return PayloadFiles().TryGetValue(code, out string t) ? t : null;
         }
