@@ -138,7 +138,8 @@ namespace CWAccess.Installer
                     }
                     else if (Directory.Exists(inst.ModDir))
                     {
-                        // Run from an extracted release zip: the files are already in place, only the loader is needed.
+                        // A setup built without the package (a developer build): the mod's files are already in place, only
+                        // the loader is needed.
                         inst.SetUpLoader(say);
                     }
                     else

@@ -69,10 +69,10 @@ English, and named with the reason in the setup log, `%TEMP%\CWAccess-Setup.log`
 |--------|--------------|--------------|
 | `--install` | `/install`, `-install` | Installs or updates at once, without asking first. |
 | `--uninstall` | `/uninstall`, `-uninstall` | Opens the setup ready to uninstall and asks first; with `--quiet`, uninstalls without asking and keeps your settings. |
-| `--quiet` | `/quiet`, `-quiet`, `--s`, `/s`, `-s` | No window: installs or updates from the package built into the setup (run from an extracted release zip, it sets up the loader for the files already there), or uninstalls with `--uninstall`. |
+| `--quiet` | `/quiet`, `-quiet`, `--s`, `/s`, `-s` | No window: installs or updates from the files built into the setup (a setup built without them, such as a developer build, only sets up the loader for the mod files already in the game folder), or uninstalls with `--uninstall`. |
 | `--game "folder"` | `/game`, `-game` | The game folder, the one with `CWSteamPC.exe`. Without it the setup looks in its own folder, the folder above it, then Steam's libraries. A folder that is not the game's is never swapped for another copy: the window says so, quiet mode stops with exit code 2. |
-| `--mod-language code` | `/mod-language`, `-mod-language` | The mod's language in the game (`th`, `en`, `auto`), written to `CWAccess.ini`; the window also uses it for itself and ticks "Use this language for the mod". |
-| `--start-game` | `/start-game`, `-start-game` | After installing, starts the game through Steam and presses Play in its settings window. |
+| `--mod-language code` | `/mod-language`, `-mod-language` | The mod's language in the game (`th`, `en`, `auto`), written to `CWAccess.ini`; the window also uses it for itself and ticks "Use this language for the mod in the game". |
+| `--start-game` | `/start-game`, `-start-game` | When the setup finishes, starts the game through Steam and presses Play in its settings window (the window ticks "Start Chainsaw Warrior when setup finishes"). |
 
 Options are not case-sensitive. Do not end the folder with a backslash: in `"D:\Games\ChainsawWarrior\"` Windows reads
 the last quote as part of the folder.
