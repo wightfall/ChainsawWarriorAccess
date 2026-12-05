@@ -11,6 +11,9 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 & (Join-Path $PSScriptRoot "fetch-deps.ps1")
 
+# "D:\Games\Chainsaw Warrior\" would end the quoted -p:GameDir argument with \" and give MSBuild a stray quote.
+if ($GameDir) { $GameDir = $GameDir.TrimEnd('\', '/') }
+
 [xml]$props = Get-Content (Join-Path $root "Directory.Build.props")
 $version = $props.Project.PropertyGroup.Version
 $entry = Get-Content (Join-Path $root "src\CWAccess\Entry.cs") -Raw

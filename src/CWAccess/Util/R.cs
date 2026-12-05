@@ -47,20 +47,25 @@ namespace CWAccess
             return f == null ? default(T) : As<T>(f, f.GetValue(null));
         }
 
-        /// <summary>Sets the field; a missing object or field, or a value the field cannot hold, changes nothing.</summary>
-        public static void Set(object obj, string name, object value)
+        /// <summary>
+        /// Sets the field: true when done. A missing object or field, or a value the field cannot hold, changes nothing
+        /// (false); a caller whose next steps count on the change checks the answer.
+        /// </summary>
+        public static bool Set(object obj, string name, object value)
         {
-            if (obj == null) return;
+            if (obj == null) return false;
             FieldInfo f = Field(obj.GetType(), name);
-            if (f == null) return;
+            if (f == null) return false;
             try
             {
                 // Reflection's own rules: an int fits a long field; null empties the field (0 for a number).
                 f.SetValue(obj, value);
+                return true;
             }
             catch (ArgumentException)
             {
                 WrongType(f, value.GetType().Name);
+                return false;
             }
         }
 

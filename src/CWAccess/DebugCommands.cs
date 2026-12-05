@@ -88,6 +88,7 @@ namespace CWAccess
 
         private static float nextPoll;
         private static string path;
+        private static int failedReads;
 
         public static void Tick()
         {
@@ -108,11 +109,16 @@ namespace CWAccess
                 // next poll, instead of being deleted unread with this one. A file left by a failed read comes first.
                 if (!File.Exists(taken)) File.Move(path, taken);
                 lines = File.ReadAllLines(taken);
+                // A read-only file could not be deleted, and would then be read again at every poll.
+                File.SetAttributes(taken, FileAttributes.Normal);
                 File.Delete(taken);
+                failedReads = 0;
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // Still being written: next time.
+                // Usually still being written: next time. Said once when it lasts (2 seconds), so a file that stays
+                // stuck, and holds up the commands after it, shows in the log.
+                if (++failedReads == 10) Log.Warn("Cannot read the command file " + taken + " or " + path + ": " + e.Message);
                 return;
             }
             foreach (string raw in lines) Execute(raw);
@@ -123,6 +129,7 @@ namespace CWAccess
         {
             nextPoll = 0f;
             path = null;
+            failedReads = 0;
         }
 
         /// <summary>Checks and runs one line; a line that cannot be run is logged as a warning, a command that fails as an error.</summary>
@@ -130,20 +137,22 @@ namespace CWAccess
         {
             string line = (raw ?? string.Empty).Trim();
             if (line.Length == 0) return;
-            // The scripts that drive the game read the line after "[cmd] state" as the state: nothing may come between.
-            Log.Info("[cmd] " + line);
-            DebugCommand c = Parse(line, out string error);
-            if (c == null)
-            {
-                Log.Warn(error);
-                return;
-            }
+            bool logged = false;
             try
             {
-                Run(c);
+                DebugCommand c = Parse(line, out string error);
+                // The scripts that drive the game read the line after "[cmd] state" as the state. It is worked out before
+                // either line is written, so a warning that comes up meanwhile (a field not found) cannot get between them.
+                string state = c != null && c.Name == "state" ? StateLine() : null;
+                Log.Info("[cmd] " + line);
+                logged = true;
+                if (c == null) Log.Warn(error);
+                else if (state != null) Log.Info(state);
+                else Run(c);
             }
             catch (Exception e)
             {
+                if (!logged) Log.Info("[cmd] " + line);
                 Log.Error("Command failed: " + e);
             }
         }
@@ -248,7 +257,15 @@ namespace CWAccess
             string[] a = c.Args;
             if (a.Length != 2) return Needs(c);
             const BindingFlags Fields = BindingFlags.Public | BindingFlags.Instance;
-            FieldInfo f = typeof(PlayerStats).GetField(a[0], Fields) ?? typeof(PlayerStats).GetField(a[0], Fields | BindingFlags.IgnoreCase);
+            FieldInfo f = typeof(PlayerStats).GetField(a[0], Fields);
+            try
+            {
+                if (f == null) f = typeof(PlayerStats).GetField(a[0], Fields | BindingFlags.IgnoreCase);
+            }
+            catch (AmbiguousMatchException)
+            {
+                return "stat: more than one field is called " + a[0] + " in another case; write it exactly";
+            }
             if (f == null) return "stat: the player has no field " + a[0] + " (mnWounds, mnEndurance, mnPoison, mnRadiation, mnHtH, mnMarksman, mnReflex, mnCurrentTime...)";
             Type t = f.FieldType;
             c.Field = f;
@@ -440,6 +457,12 @@ namespace CWAccess
         private static void ShowScreen(string name)
         {
             var screens = R.GetStatic<Dictionary<string, GameObject>>(typeof(CUIManager), "mGameScreens");
+            if (screens != null && screens.ContainsKey(name))
+            {
+                SetActiveScreen(name);
+                return;
+            }
+            // Any case only when no name matches exactly.
             if (screens != null)
             {
                 foreach (string known in screens.Keys)

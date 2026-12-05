@@ -28,7 +28,7 @@ namespace CWAccess.Tests
         private sealed class Derived : Base
         {
             public string Name = "card";
-            public long Big;
+            public long Big = 0;
 #pragma warning disable 414
             private static int counter = 3;
 #pragma warning restore 414
@@ -134,15 +134,16 @@ namespace CWAccess.Tests
         public void SetKeepsReflectionsRulesAndRefusesValuesTheFieldCannotHold()
         {
             var d = new Derived();
-            R.Set(d, "Big", 5);
+            Assert.True(R.Set(d, "Big", 5));
             Assert.Equal(5L, d.Big);
-            R.Set(d, "Name", null);
+            Assert.True(R.Set(d, "Name", null));
             Assert.Null(d.Name);
-            R.Set(d, "Name", 42);
+            Assert.False(R.Set(d, "Name", 42));
             Assert.Null(d.Name);
-            R.Set(d, "Name", 43);
+            Assert.False(R.Set(d, "Name", 43));
             Assert.EndsWith("Field " + typeof(Derived).FullName + ".Name is String, not Int32", Warnings.Single());
-            R.Set(d, "mpNoSuchField", 1);
+            Assert.False(R.Set(d, "mpNoSuchField", 1));
+            Assert.False(R.Set(null, "Name", "x"));
             Assert.Equal(2, Warnings.Length);
         }
 

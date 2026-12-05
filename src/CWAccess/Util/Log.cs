@@ -15,29 +15,39 @@ namespace CWAccess
         /// <summary>When on, every spoken line is also written to the log (setting LogSpeech).</summary>
         public static bool LogSpeech = true;
 
-        /// <summary>The log file; null before Init.</summary>
+        /// <summary>The log file (still named after Close); null before Init and when it could not be opened.</summary>
         public static string Path { get; private set; }
 
         /// <summary>
         /// Starts a new log in dir. Called again for the same folder it keeps writing to the open file, so nothing
-        /// logged so far is lost; for another folder it closes the old file first. Without a usable folder there is no log.
+        /// logged so far is lost; for another folder it closes the old file first, and when the new one cannot be
+        /// written (a read-only folder, a file in use) there is no log. Without a folder (null) nothing changes.
         /// </summary>
         public static void Init(string dir)
         {
             lock (gate)
             {
+                string file;
                 try
                 {
-                    string file = System.IO.Path.Combine(dir, "CWAccess.log");
-                    if (writer != null && string.Equals(file, Path, StringComparison.OrdinalIgnoreCase)) return;
-                    CloseWriter();
-                    Path = file;
-                    writer = new StreamWriter(file, false, new UTF8Encoding(false)) { AutoFlush = true };
+                    file = System.IO.Path.Combine(dir, "CWAccess.log");
                 }
                 catch (Exception)
                 {
-                    // No folder, a read-only folder or a file in use: the mod runs without a log.
+                    return;
+                }
+                if (writer != null && string.Equals(file, Path, StringComparison.OrdinalIgnoreCase)) return;
+                CloseWriter();
+                try
+                {
+                    writer = new StreamWriter(file, false, new UTF8Encoding(false)) { AutoFlush = true };
+                    Path = file;
+                }
+                catch (Exception)
+                {
+                    // The mod runs without a log.
                     writer = null;
+                    Path = null;
                 }
             }
         }
