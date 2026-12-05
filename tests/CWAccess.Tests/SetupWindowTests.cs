@@ -234,6 +234,24 @@ namespace CWAccess.Tests
         }
 
         /// <summary>
+        /// Install or update goes straight on when it installs the same or a newer version, or the first one; only an
+        /// older version over a newer one asks first (that question is a message box, checked by hand).
+        /// </summary>
+        [Fact]
+        public void InstallingAsksNothingUnlessAnOlderVersionWouldReplaceANewerOne()
+        {
+            using (var w = new Window())
+            {
+                MethodInfo mayInstall = typeof(MainForm).GetMethod("MayInstall", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(mayInstall);
+                Assert.True((bool)mayInstall.Invoke(w.Form, new object[] { null, new Version(0, 3, 8) }));
+                Assert.True((bool)mayInstall.Invoke(w.Form, new object[] { new Version(0, 3, 7), new Version(0, 3, 8) }));
+                Assert.True((bool)mayInstall.Invoke(w.Form, new object[] { new Version(0, 3, 8), new Version(0, 3, 8, 0) }));
+                Assert.Empty(w.Events.Entries);
+            }
+        }
+
+        /// <summary>
         /// Close, Escape or Alt+F4 while the mod's files are being written does not stop the setup halfway; it says to
         /// wait. Windows shutting down is not held up, and an idle window closes at once.
         /// </summary>

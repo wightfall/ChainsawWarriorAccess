@@ -34,7 +34,15 @@ namespace CWAccess.Installer
 
         public static string T(string key, string english)
         {
-            return table.TryGetValue(key, out string t) && t.Length > 0 && LanguageFile.PlaceholdersMatch(english, t) ? t : english;
+            try
+            {
+                return table.TryGetValue(key, out string t) && t.Length > 0 && LanguageFile.PlaceholdersMatch(english, t) ? t : english;
+            }
+            catch (Exception)
+            {
+                // A line that cannot be checked never stops the setup: the English line instead.
+                return english;
+            }
         }
 
         public static string F(string key, string english, params object[] args)
@@ -43,10 +51,17 @@ namespace CWAccess.Installer
             {
                 return string.Format(T(key, english), args);
             }
-            catch (FormatException)
+            catch (Exception)
             {
-                // A translation with a stray brace: the English line instead.
-                return string.Format(english, args);
+                // A translation with a stray brace: the English line instead, as it is when even that cannot be filled in.
+                try
+                {
+                    return string.Format(english, args);
+                }
+                catch (Exception)
+                {
+                    return english;
+                }
             }
         }
 
@@ -71,7 +86,16 @@ namespace CWAccess.Installer
             }
             string text = ReadFile(gameDir, code);
             if (text == null) return false;
-            LanguageFile f = LanguageFile.Parse(text);
+            LanguageFile f;
+            try
+            {
+                f = LanguageFile.Parse(text);
+            }
+            catch (Exception)
+            {
+                // Not a language file after all: nothing changes.
+                return false;
+            }
             table = f.Sections.TryGetValue("setup", out Dictionary<string, string> s) ? s : new Dictionary<string, string>();
             Current = code;
             return true;
@@ -95,9 +119,9 @@ namespace CWAccess.Installer
                         {
                             found[code] = Name(File.ReadAllText(path, Encoding.UTF8), code);
                         }
-                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                        catch (Exception)
                         {
-                            // A file being saved or locked: the window still opens, without that language.
+                            // A file being saved, locked or unreadable: the window still opens, without that language.
                         }
                     }
                 }
@@ -122,9 +146,9 @@ namespace CWAccess.Installer
                 {
                     if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
                 }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                catch (Exception)
                 {
-                    // Locked or unreadable: the built-in copy, if there is one.
+                    // Locked, unreadable or not a file name: the built-in copy, if there is one.
                 }
             }
             return PayloadFiles().TryGetValue(code, out string t) ? t : null;
