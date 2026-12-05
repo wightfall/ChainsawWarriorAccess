@@ -15,10 +15,11 @@ NVDA also handles) never holds up the game.
 Download from the [Releases](https://github.com/wightfall/ChainsawWarriorAccess/releases) page, either:
 
 - **`CWAccess-Setup-vX.Y.Z.exe`** (easiest): run it. It finds the game, shows what it does in the **Events** box
-  (a read-only text box, one line per event, the newest last; the cursor stays on the first line, so read it with the
-  arrow keys from the top), and installs with **Install or update**. Choose the setup's language in
-  the **Setup language** box; tick **Use this language for the mod in the game** to make the mod speak it too, and
-  **Start Chainsaw Warrior when setup finishes** to have the game started, with Play pressed in its settings window.
+  (a read-only text box, one line per event, the newest last; each new line is read out as it arrives, and the
+  cursor stays where you left it), and installs with **Install or update**. Choose the setup's language in
+  the **Setup language** box and press Enter; tick **Use the setup language for the mod in the game** to make the mod
+  speak it too, and **Start Chainsaw Warrior after installing** to have the game started, with Play pressed in its
+  settings window.
 - or **`ChainsawWarriorAccess-vX.Y.Z.zip`**: extract it into the game folder, usually
   `C:\Program Files (x86)\Steam\steamapps\common\ChainsawWarrior`, then run `CWAccess-Setup.exe` there. It keeps a
   copy of itself in the `CWAccess` folder for updates, so the one in the game folder can be deleted afterwards.
