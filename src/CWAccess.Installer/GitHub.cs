@@ -46,7 +46,7 @@ namespace CWAccess.Installer
         /// <summary>Downloads a release file to a temporary file and returns its path.</summary>
         public async Task<string> DownloadAsync(ReleaseAsset asset, IProgress<int> progress)
         {
-            string path = Path.Combine(Path.GetTempPath(), "CWAccess-" + Guid.NewGuid().ToString("N") + "-" + asset.Name);
+            string path = DownloadPath(asset);
             using (WebClient wc = NewClient())
             {
                 wc.Headers[HttpRequestHeader.Accept] = "application/octet-stream";
@@ -54,6 +54,19 @@ namespace CWAccess.Installer
                 await wc.DownloadFileTaskAsync(new Uri(asset.Url), path).ConfigureAwait(false);
             }
             return path;
+        }
+
+        /// <summary>
+        /// Where a release file is downloaded: the temporary folder, under a new name ending in the file's own name.
+        /// Only the name counts: folders or characters Windows does not allow in it cannot send the file elsewhere.
+        /// </summary>
+        public static string DownloadPath(ReleaseAsset asset)
+        {
+            string name = asset?.Name ?? string.Empty;
+            name = name.Substring(name.LastIndexOfAny(new[] { '/', '\\' }) + 1);
+            foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+            if (name.Trim('.', ' ').Length == 0) name = "download";
+            return Path.Combine(Path.GetTempPath(), "CWAccess-" + Guid.NewGuid().ToString("N") + "-" + name);
         }
     }
 
@@ -86,6 +99,8 @@ namespace CWAccess.Installer
         /// <summary>The mod zip or the setup exe of this release.</summary>
         public ReleaseAsset Find(AssetKind kind)
         {
+            // The JSON reader leaves the list out (null) when a release has no "assets" at all.
+            if (Assets == null) return null;
             foreach (ReleaseAsset a in Assets)
             {
                 if (a == null || a.Name == null) continue;
