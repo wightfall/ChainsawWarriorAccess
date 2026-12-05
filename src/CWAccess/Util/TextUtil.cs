@@ -51,10 +51,12 @@ namespace CWAccess
             return sb.ToString();
         }
 
-        /// <summary>"Button_NewGame" -> "New Game", "Button_Save_01" -> "Save 01".</summary>
+        /// <summary>"Button_NewGame" -> "New Game", "Button_Save_01" -> "Save 01", "HouseCard(Clone)" -> "House Card".</summary>
         public static string FromObjectName(string name)
         {
             if (string.IsNullOrEmpty(name)) return string.Empty;
+            // Unity names every copy of a prefab "Name(Clone)"; the mark means nothing to the player.
+            while (name.EndsWith("(Clone)")) name = name.Substring(0, name.Length - "(Clone)".Length).TrimEnd();
             foreach (string prefix in new[] { "Button_", "Btn_", "Toggle_", "Text_" })
             {
                 if (name.StartsWith(prefix)) name = name.Substring(prefix.Length);
