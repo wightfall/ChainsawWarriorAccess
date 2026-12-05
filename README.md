@@ -5,8 +5,13 @@ Every part of the game can be played without sight: menus, options, saving and l
 character creation, the equipment shop, every house card, combat, dice rolls, tutorials, pop-up questions, the
 end screen and achievements, plus a settings panel, sound cues and an English and Thai interface.
 
-The mod speaks through **NVDA** directly, through **JAWS** when it runs, and through **Windows SAPI** voices otherwise.
-Braille displays get the same text through NVDA (F2 can switch this off).
+The mod speaks through **NVDA** directly, through **JAWS** when it runs, and through **Windows SAPI** voices otherwise
+(JAWS and SAPI through the mod's own helper program, `CWAccess.SpeechHost.exe`). Braille displays get the same text
+through NVDA whenever NVDA runs, also while the helper speaks. Both can be changed with **F2**: **Speech output** can use
+the helper even while NVDA runs, and the braille setting switches the braille display off.
+After starting or closing NVDA or JAWS, the mod switches voices by itself within a few seconds; **F12** looks at once and
+says which voice speaks ("Speech through NVDA."). When nothing can speak (no NVDA, no JAWS and no Windows voice),
+`CWAccess\CWAccess.log` says why.
 Speech is sent from a thread of its own, so a screen reader that is busy (for example with Tab or Shift, which
 NVDA also handles) never holds up the game.
 
