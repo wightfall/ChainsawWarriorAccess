@@ -364,6 +364,19 @@ namespace CWAccess.Installer
                                     : SetupText.T("ev_install_later", "The mod was not installed. Press Install or update when you want it."));
         }
 
+        /// <summary>
+        /// Install or update would put an older version over a newer one (a newer test build is installed, or this
+        /// setup is older than the mod): asks first, No by default. True when installing may go on.
+        /// </summary>
+        private bool MayInstall(Version installed, Version offered)
+        {
+            if (!Versions.IsNewer(installed, offered)) return true;
+            string ask = SetupText.F("ask_older", "Chainsaw Warrior Access {0} is installed, which is newer than {1}. Install the older version {1} anyway?", Versions.Show(installed), Versions.Show(offered));
+            if (MessageBox.Show(this, ask, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes) return true;
+            Event(SetupText.F("ev_kept_newer", "Nothing was installed; Chainsaw Warrior Access {0} stays.", Versions.Show(installed)));
+            return false;
+        }
+
         // ------------------------------------------------------------------ install
 
         private async Task InstallAsync()
@@ -381,12 +394,19 @@ namespace CWAccess.Installer
             {
                 Stream package;
                 Version version;
+                Version installed = inst.InstalledVersion;
                 bool online = !HasPayload || (latest != null && Versions.IsNewer(latest.Version, OwnVersion));
                 if (online)
                 {
                     if (latest == null) latest = await github.GetLatestAsync();
                     ReleaseAsset zip = latest != null ? latest.Find(AssetKind.Package) : null;
                     if (zip == null) throw new InvalidOperationException(SetupText.T("err_no_package", "No package to download was found on GitHub."));
+                    // Asked before anything is downloaded.
+                    if (!MayInstall(installed, latest.Version))
+                    {
+                        SetBusy(false);
+                        return;
+                    }
                     Event(SetupText.F("ev_downloading", "Downloading {0}...", zip.Name));
                     progress.Value = 0;
                     progress.Visible = true;
@@ -420,6 +440,11 @@ namespace CWAccess.Installer
                 }
                 else
                 {
+                    if (!MayInstall(installed, OwnVersion))
+                    {
+                        SetBusy(false);
+                        return;
+                    }
                     package = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip");
                     version = OwnVersion;
                 }
