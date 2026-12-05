@@ -23,7 +23,10 @@ foreach ($p in "CWAccess.Boot", "CWAccess", "CWAccess.SpeechHost") {
     if ($LASTEXITCODE -ne 0) { throw "Build of $p failed." }
 }
 if (-not $SkipTests) {
-    dotnet test "tests\CWAccess.Tests\CWAccess.Tests.csproj" -c Release
+    # The same game folder as the builds: the tests compile against it and read the game's files from it.
+    $testArgs = @("-c", "Release")
+    if ($GameDir) { $testArgs += "-p:GameDir=$GameDir" }
+    dotnet test "tests\CWAccess.Tests\CWAccess.Tests.csproj" @testArgs
     if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
 }
 
