@@ -257,7 +257,7 @@ namespace CWAccess
             ["help_board"] = "Up and Down arrows: move through message, choices, card, status and menus.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment; Shift+E: open the equipment cards screen.\nL: game log.\nI: details of the focused item.\nEscape or Backspace: pause menu.",
             ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape: close the list.",
             ["help_global"] = "F1: say the keys of this screen.\nShift+F1: every key of the mod and the sound cues.\nF2: mod settings.\nF5: say where you are.\nF12: find the screen reader again.\nControl: stop speech.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.",
-            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nEnter: switch a setting on or off; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what a sound cue means.\nEscape: close; changes are saved at once.",
+            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nHome and End: first and last setting.\nEnter or Space: switch a setting on or off, or go to its next value; on a volume, play its sound.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what a sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
 
             // Key list (Shift+F1)
             ["panel_all_keys"] = "All keys and sound cues",
@@ -372,7 +372,7 @@ namespace CWAccess
             ["keys_page_groups"] = "Page Up and Page Down: previous or next group.",
             ["keys_page_items"] = "Page Up and Page Down: {0} items back or forward.",
             ["keys_nothing"] = "No keys to use here yet.",
-            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what the focused sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
+            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nHome and End: first and last setting.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a volume, play its sound.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what the focused sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
             ["help_panel_keys"] = "Up and Down arrows: move through the keys and the sound cues.\nEnter on a sound cue: play it.\nEscape or Backspace: close the list.",
             ["help_panel_equipment"] = "Up and Down arrows: move through your equipment.\nI: everything printed on the focused card.\nEscape or Backspace: close the list.",
             ["help_panel_log"] = "Up and Down arrows: move through the messages; the newest is last.\nHome and End: first and last message.\nEscape or Backspace: close the list.",
@@ -409,13 +409,13 @@ namespace CWAccess
             ["set_fullcard"] = "Read the whole card when it is turned over",
             ["set_turnhint"] = "Say how to turn over a new card",
             ["set_repeat"] = "Repeat the last message when back on the board",
-            ["set_comic"] = "Describe the intro comic pictures",
+            ["set_comic"] = "Describe each intro comic scene when it starts",
             ["set_achprogress"] = "Announce achievement progress",
             ["set_cues"] = "Sound cues",
             ["set_cue_volume"] = "Sound cue volume",
             ["set_cue_item"] = "{0} sound volume, {1}",
             ["set_reset"] = "Reset all settings to their defaults",
-            ["set_reset_confirm"] = "Press Enter again to reset every setting.",
+            ["set_reset_confirm"] = "Press Enter again within 3 seconds to reset every setting.",
             ["set_reset_done"] = "All settings are back to their defaults.",
 
             // Sound cues: name and meaning

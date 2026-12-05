@@ -7,12 +7,14 @@ using CWAccess.Speech;
 namespace CWAccess
 {
     /// <summary>
-    /// F2: every option of the mod as a list. Enter switches on/off, Left/Right change numbers and the language;
-    /// on a sound cue's volume Enter plays the cue. Everything is saved at once to CWAccess.ini.
+    /// F2: every option of the mod as a list (all but CommandFile, a developer switch). Enter or Space switches
+    /// on/off or goes to the next value, Left/Right change numbers, volumes, the language and the speech output; on a
+    /// volume Enter plays its sound. Everything is saved at once to CWAccess.ini.
     /// </summary>
     internal static class SettingsPanel
     {
-        private static float resetArmedUntil;
+        /// <summary>Until when a second Enter on Reset resets everything; -1: Reset was not pressed.</summary>
+        private static float resetArmedUntil = -1f;
 
         public static void Open()
         {
@@ -41,16 +43,16 @@ namespace CWAccess
                 Toggle("set_repeat", Settings.RepeatMessageOnReturn),
                 Toggle("set_comic", Settings.DescribeComic),
                 Toggle("set_achprogress", Settings.AnnounceAchievementProgress),
-                Number("set_time", Settings.TimeEveryMinutes, 0, 30, 5, null),
+                Number("set_time", Settings.TimeEveryMinutes, 5, null),
                 Heading("set_group_sound"),
                 Toggle("set_cues", Settings.SoundCues),
-                Number("set_cue_volume", Settings.CueVolume, 0, 100, 10, Cue.Activate),
+                Number("set_cue_volume", Settings.CueVolume, 10, Cue.Activate),
             };
             foreach (Cue c in Enum.GetValues(typeof(Cue)))
             {
                 Cue cue = c;
                 Setting<int> s = Settings.CueVolumes[c];
-                NavItem item = Number("cue_" + c, s, 0, 100, 10, cue);
+                NavItem item = Number("cue_" + c, s, 10, cue);
                 // The cue's name is looked up each time: it must follow a change of language made in this list.
                 item.Text = () => Loc.Get("set_cue_item", CueName(cue), s.Value);
                 item.Details = () => Loc.TryGet("cuedesc_" + cue) ?? CueName(cue);
@@ -97,24 +99,30 @@ namespace CWAccess
             };
         }
 
-        private static NavItem Number(string key, Setting<int> entry, int min, int max, int step, Cue? preview)
+        /// <summary>
+        /// A number between the setting's Min and Max, the same range as in the file: Left/Right step down or up and
+        /// stop at the ends. preview: the cue a volume plays when changed and on Enter; a number without one (the
+        /// time) goes up one step on Enter instead, and from its highest value back to its lowest.
+        /// </summary>
+        private static NavItem Number(string key, Setting<int> entry, int step, Cue? preview)
         {
-            Action<int> change = dir =>
+            // 0 minutes means never: said as "off". A volume of 0 is just 0.
+            Func<int, string> valueText = v => v == 0 && !preview.HasValue ? Loc.Get("state_off") : v.ToString();
+            Action<int> set = v =>
             {
-                int v = Math.Max(min, Math.Min(max, entry.Value + dir * step));
-                entry.Value = v;
+                entry.Value = Math.Max(entry.Min, Math.Min(entry.Max, v));
                 if (preview.HasValue) CuePlayer.Preview(preview.Value);
-                Speaker.Say(v == 0 && min == 0 && !preview.HasValue ? Loc.Get("state_off") : v.ToString());
+                Speaker.Say(valueText(entry.Value));
             };
             return new NavItem
             {
                 Key = key,
-                Text = () => Loc.Role("role_number", Loc.Get(key), entry.Value == 0 && !preview.HasValue ? Loc.Get("state_off") : entry.Value.ToString()),
-                Adjust = change,
+                Text = () => Loc.Role("role_number", Loc.Get(key), valueText(entry.Value)),
+                Adjust = dir => set(entry.Value + dir * step),
                 Activate = () =>
                 {
                     if (preview.HasValue) CuePlayer.Preview(preview.Value);
-                    else change(entry.Value >= max ? -(max - min) / step : 1);
+                    else set(entry.Value >= entry.Max ? entry.Min : entry.Value + step);
                 },
             };
         }
@@ -176,7 +184,7 @@ namespace CWAccess
         /// <summary>Tests: the reset is not armed.</summary>
         internal static void ResetForTests()
         {
-            resetArmedUntil = 0f;
+            resetArmedUntil = -1f;
         }
 
         /// <summary>Enter twice within 3 seconds puts every option back to its default.</summary>
@@ -189,9 +197,12 @@ namespace CWAccess
                 Speaker.Say(Loc.Get("set_reset_confirm"));
                 return;
             }
-            resetArmedUntil = 0f;
+            resetArmedUntil = -1f;
             Settings.ResetAll();
             Loc.Use(Settings.Language.Value);
+            // The speech output may have gone back from the helper to automatic: choose the voice again now rather
+            // than at the speech thread's next check.
+            Speaker.Detect();
             Speaker.Say(Loc.Get("set_reset_done"));
         }
     }
