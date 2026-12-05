@@ -39,7 +39,7 @@ namespace CWAccess.Tests
         [Fact]
         public void EntryVersionIsTheVersionOfDirectoryBuildProps()
         {
-            Assert.Equal(PropsVersion, Entry.Version);
+            Assert.Equal(Entry.Version, PropsVersion);
             // package.ps1 and the setup's release names expect three numbers.
             Assert.Matches(@"^\d+\.\d+\.\d+$", Entry.Version);
         }

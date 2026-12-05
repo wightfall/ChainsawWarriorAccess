@@ -385,6 +385,44 @@ namespace CWAccess.Tests
             Assert.Equal("new", LastSpoken);
         }
 
+        /// <summary>A command file made read-only is still read once and removed, not read again at every look.</summary>
+        [Fact]
+        public void AReadOnlyCommandFileIsReadOnce()
+        {
+            Entry.ModDir = dir;
+            Settings.CommandFile.Value = true;
+            string file = Path.Combine(dir, "commands.txt");
+            File.WriteAllText(file, "say once\n");
+            File.SetAttributes(file, FileAttributes.ReadOnly);
+            DebugCommands.Tick();
+            Wait(0.25f);
+            DebugCommands.Tick();
+            Assert.Equal(new[] { "once" }, Spoken);
+            Assert.Empty(Directory.GetFiles(dir, "commands*"));
+        }
+
+        /// <summary>A command file another program keeps open is waited for; when that lasts, the log says so once.</summary>
+        [Fact]
+        public void ACommandFileThatStaysLockedIsReportedOnceAndReadWhenFree()
+        {
+            Entry.ModDir = dir;
+            Settings.CommandFile.Value = true;
+            string file = Path.Combine(dir, "commands.txt");
+            File.WriteAllText(file, "say free\n");
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                for (int i = 0; i < 15; i++)
+                {
+                    DebugCommands.Tick();
+                    Wait(0.25f);
+                }
+            }
+            Assert.Single(LogLines, l => l.StartsWith("[Warn] Cannot read the command file"));
+            Assert.Empty(Spoken);
+            DebugCommands.Tick();
+            Assert.Equal("free", LastSpoken);
+        }
+
         /// <summary>Every command is documented in the README, where developers look for them.</summary>
         [Fact]
         public void EveryCommandIsInTheReadme()

@@ -145,6 +145,25 @@ namespace CWAccess.Tests
             Assert.EndsWith("[Info] new session", ReadLines(Log.Path).Single());
         }
 
+        /// <summary>No folder given: the open log goes on; a folder that cannot be written: the old log is closed, none is open.</summary>
+        [Fact]
+        public void ABadFolderNeverLeavesAFileOpen()
+        {
+            Log.Init(dir);
+            Log.Init(null);
+            Log.Info("still here");
+            Assert.EndsWith("[Info] still here", ReadLines(Path.Combine(dir, "CWAccess.log")).Single());
+
+            Log.Init(Path.Combine(dir, "missing", "folder"));
+            Assert.Null(Log.Path);
+            Log.Info("nowhere");
+            // The first log is closed, not left locked.
+            File.Delete(Path.Combine(dir, "CWAccess.log"));
+            Log.Init(dir);
+            Log.Info("again");
+            Assert.EndsWith("[Info] again", ReadLines(Log.Path).Single());
+        }
+
         /// <summary>Without a usable folder the mod runs on without a log.</summary>
         [Fact]
         public void NoFolderMeansNoLogAndNoError()
