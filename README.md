@@ -75,6 +75,10 @@ mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escap
 | F12 | Find the screen reader again (after starting or closing NVDA or JAWS) |
 | Control | Stop speech |
 
+The mod's lists (your equipment with E, the game log with L, all keys with Shift+F1, the settings with F2) close with
+Escape or Backspace, or with the key that opened them pressed again. A list opened from another list goes back to that
+list when it closes, and the screen or list underneath keeps the item you were on.
+
 ### Game board
 
 | Key | Action |
