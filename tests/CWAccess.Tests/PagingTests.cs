@@ -48,6 +48,19 @@ namespace CWAccess.Tests
         }
 
         [Fact]
+        public void AMissingListOrAPlaceOutsideTheListStartsFromTheTop()
+        {
+            Assert.Equal(-1, Paging.Target(null, 0, 1));
+            List<NavItem> items = Items(Enumerable.Repeat<string>(null, 15).ToArray());
+            Assert.Equal(10, Paging.Target(items, 40, 1));
+            Assert.Equal(10, Paging.Target(items, -3, 1));
+            // A gap in a grouped list counts as an item without a group.
+            var gapped = new List<NavItem> { new NavItem { Group = "a" }, null, new NavItem { Group = "b" } };
+            Assert.Equal(1, Paging.Target(gapped, 0, 1));
+            Assert.Equal(2, Paging.Target(gapped, 1, 1));
+        }
+
+        [Fact]
         public void OneGroupIsNoGroups()
         {
             Assert.False(Paging.HasGroups(Items("a", "a", "a")));
