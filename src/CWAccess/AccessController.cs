@@ -25,6 +25,12 @@ namespace CWAccess
         private static KeyCode heldKey = KeyCode.None;
         private static float nextRepeat;
 
+        /// <summary>The key being handled now; None outside a key press. A list can close with the key that opened it.</summary>
+        internal static KeyCode CurrentKey { get; private set; }
+
+        /// <summary>Whether Shift was held with CurrentKey.</summary>
+        internal static bool CurrentShift { get; private set; }
+
         public static void Update()
         {
             ScreenTracker.Tick();
@@ -57,7 +63,7 @@ namespace CWAccess
                 {
                     // Only Up and Down repeat while held.
                     heldKey = key == KeyCode.UpArrow || key == KeyCode.DownArrow ? key : KeyCode.None;
-                    nextRepeat = Time.realtimeSinceStartup + 0.45f;
+                    nextRepeat = Clock.Now + 0.45f;
                     OnKey(key, shift, ctrl);
                     return;
                 }
@@ -71,9 +77,9 @@ namespace CWAccess
                 {
                     heldKey = KeyCode.None;
                 }
-                else if (Time.realtimeSinceStartup >= nextRepeat)
+                else if (Clock.Now >= nextRepeat)
                 {
-                    nextRepeat = Time.realtimeSinceStartup + 0.12f;
+                    nextRepeat = Clock.Now + 0.12f;
                     int dir = heldKey == KeyCode.UpArrow ? -1 : 1;
                     int i = Navigator.Items.IndexOf(Navigator.Focused);
                     if (i + dir < 0 || i + dir >= Navigator.Items.Count) heldKey = KeyCode.None;
@@ -83,6 +89,30 @@ namespace CWAccess
         }
 
         private static void OnKey(KeyCode key, bool shift, bool ctrl)
+        {
+            CurrentKey = key;
+            CurrentShift = shift;
+            try
+            {
+                Dispatch(key, shift, ctrl);
+            }
+            finally
+            {
+                CurrentKey = KeyCode.None;
+                CurrentShift = false;
+            }
+        }
+
+        /// <summary>Tests: no key held or being handled.</summary>
+        internal static void ResetForTests()
+        {
+            heldKey = KeyCode.None;
+            nextRepeat = 0f;
+            CurrentKey = KeyCode.None;
+            CurrentShift = false;
+        }
+
+        private static void Dispatch(KeyCode key, bool shift, bool ctrl)
         {
             ScreenContext ctx = Navigator.Context;
 
@@ -165,7 +195,5 @@ namespace CWAccess
                 if (!Navigator.TypeAhead(c)) Speaker.Say(Loc.Get("no_item_letter", char.ToUpperInvariant(c)));
             }
         }
-
-
     }
 }

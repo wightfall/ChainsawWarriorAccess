@@ -38,10 +38,10 @@ namespace CWAccess.Nav
             if (G.IsOverlayActive("Confirm"))
             {
                 GameObject c = CUIManager.GetOverlay("Confirm");
-                return Get("confirm" + c.GetInstanceID(), () => new ConfirmDialog(c));
+                return Get("confirm" + UnityObj.Id(c), () => new ConfirmDialog(c));
             }
             CGameScreen cur = G.CurrentScreen;
-            if (cur == null || cur.gameObject == null) return null;
+            if (!UnityObj.Alive(UnityObj.GameObjectOf(cur))) return null;
             if (ReferenceEquals(cur, lastScreen) && lastContext != null) return lastContext;
             lastContext = ForScreen(cur);
             lastScreen = cur;
@@ -50,9 +50,9 @@ namespace CWAccess.Nav
 
         private static ScreenContext ForScreen(CGameScreen cur)
         {
-            string name = G.CurrentScreenName ?? cur.gameObject.name;
-            GameObject root = cur.gameObject;
-            string key = name + root.GetInstanceID();
+            GameObject root = UnityObj.GameObjectOf(cur);
+            string name = G.CurrentScreenName ?? UnityObj.Name(root);
+            string key = name + UnityObj.Id(root);
             switch (name)
             {
                 case "Game":
@@ -76,6 +76,14 @@ namespace CWAccess.Nav
                 default:
                     return Get(key, () => new GenericScreen(name, root));
             }
+        }
+
+        /// <summary>Tests: forget every screen seen.</summary>
+        internal static void ResetForTests()
+        {
+            cache.Clear();
+            lastScreen = null;
+            lastContext = null;
         }
 
         private static ScreenContext Get(string key, System.Func<ScreenContext> make)

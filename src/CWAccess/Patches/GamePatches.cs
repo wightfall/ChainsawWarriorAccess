@@ -14,6 +14,13 @@ namespace CWAccess.Patches
         public static string Last = string.Empty;
         public static float LastTime = -10f;
 
+        /// <summary>Tests: no message yet.</summary>
+        internal static void ResetForTests()
+        {
+            Last = string.Empty;
+            LastTime = -10f;
+        }
+
         private static void Postfix(string generalText, string modText, string roundText)
         {
             try
@@ -21,7 +28,7 @@ namespace CWAccess.Patches
                 string text = TextUtil.Join(generalText, modText, roundText);
                 if (text.Length == 0) return;
                 Last = text;
-                LastTime = UnityEngine.Time.realtimeSinceStartup;
+                LastTime = Clock.Now;
                 GameLog.Add(text);
                 Speaker.Queue(text);
             }
@@ -38,6 +45,14 @@ namespace CWAccess.Patches
         public static readonly List<int> Pending = new List<int>();
         public static string LastRoll = string.Empty;
         public static int Depth;
+
+        /// <summary>Tests: no roll yet.</summary>
+        internal static void ResetForTests()
+        {
+            Pending.Clear();
+            LastRoll = string.Empty;
+            Depth = 0;
+        }
 
         public static void Announce(string text)
         {
@@ -135,6 +150,12 @@ namespace CWAccess.Patches
     internal static class FlipCardPatch
     {
         public static bool Flipped;
+
+        /// <summary>Tests: no card turned over.</summary>
+        internal static void ResetForTests()
+        {
+            Flipped = false;
+        }
 
         private static void Postfix(CGame __instance)
         {

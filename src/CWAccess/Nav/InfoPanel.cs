@@ -47,6 +47,13 @@ namespace CWAccess.Nav
             Navigator.AnnounceScreen(interrupt: true);
         }
 
+        /// <summary>Tests: no list open.</summary>
+        internal static void ResetForTests()
+        {
+            open = null;
+            opened = 0;
+        }
+
         public static void Close()
         {
             if (open == null) return;

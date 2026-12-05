@@ -33,7 +33,7 @@ namespace CWAccess.Nav
             context.OnEnter();
             Rebuild(keepFocus: false);
             index = Mathf.Clamp(context.InitialFocus(items), 0, Mathf.Max(0, items.Count - 1));
-            nextRefresh = Time.realtimeSinceStartup + context.RefreshInterval;
+            nextRefresh = Clock.Now + context.RefreshInterval;
             if (announce) AnnounceScreen(interrupt: false);
         }
 
@@ -78,9 +78,9 @@ namespace CWAccess.Nav
         {
             if (context == null) return;
             context.Tick();
-            if (Time.realtimeSinceStartup >= nextRefresh)
+            if (Clock.Now >= nextRefresh)
             {
-                nextRefresh = Time.realtimeSinceStartup + context.RefreshInterval;
+                nextRefresh = Clock.Now + context.RefreshInterval;
                 Rebuild();
                 CheckWatched();
             }
@@ -90,7 +90,7 @@ namespace CWAccess.Nav
         private static void CheckWatched()
         {
             if (watchUntil <= 0f) return;
-            if (Time.realtimeSinceStartup > watchUntil)
+            if (Clock.Now > watchUntil)
             {
                 watchUntil = 0f;
                 return;
@@ -106,7 +106,7 @@ namespace CWAccess.Nav
                     return;
                 }
             }
-            nextRefresh = Time.realtimeSinceStartup + 0.1f;
+            nextRefresh = Clock.Now + 0.1f;
         }
 
         /// <summary>Focus an item by key and say it.</summary>
@@ -220,7 +220,7 @@ namespace CWAccess.Nav
                 Speaker.Say(f.Speak());
                 return;
             }
-            if (f.Go != null && !UIScan.IsEnabled(f.Go))
+            if (UnityObj.Alive(f.Go) && !UIScan.IsEnabled(f.Go))
             {
                 Audio.CuePlayer.Play(Audio.Cue.Unavailable);
                 Speaker.Say(Loc.Get("state_unavailable"));
@@ -230,15 +230,15 @@ namespace CWAccess.Nav
             ScreenContext before = context;
             watchKey = f.Key;
             watchText = f.Speak();
-            UICheckbox box = f.Go != null ? f.Go.GetComponent<UICheckbox>() : null;
-            if (box == null) Audio.CuePlayer.Play(Audio.Cue.Activate);
+            UICheckbox box = UnityObj.Get<UICheckbox>(f.Go);
+            if (!UnityObj.Alive(box)) Audio.CuePlayer.Play(Audio.Cue.Activate);
             f.Activate();
-            if (box != null) Audio.CuePlayer.Play(box.isChecked ? Audio.Cue.ToggleOn : Audio.Cue.ToggleOff);
+            if (UnityObj.Alive(box)) Audio.CuePlayer.Play(box.isChecked ? Audio.Cue.ToggleOn : Audio.Cue.ToggleOff);
             // If the item still exists and reads differently right after the press (checkbox state, a save
             // slot's name...), say it again so the result is heard.
-            nextRefresh = Time.realtimeSinceStartup + 0.1f;
+            nextRefresh = Clock.Now + 0.1f;
             // Only game controls: the mod's own items say their result themselves.
-            watchUntil = context == before && f.Go != null ? Time.realtimeSinceStartup + 0.6f : 0f;
+            watchUntil = context == before && UnityObj.Alive(f.Go) ? Clock.Now + 0.6f : 0f;
         }
 
         /// <summary>Space: the item's toggle if it has one, else the same as Enter.</summary>
@@ -259,6 +259,18 @@ namespace CWAccess.Nav
             NavItem f = Focused;
             if (f == null || f.Adjust == null) return;
             f.Adjust(dir);
+        }
+
+        /// <summary>Tests: no screen, no items.</summary>
+        internal static void ResetForTests()
+        {
+            context = null;
+            items = new List<NavItem>();
+            index = 0;
+            nextRefresh = 0f;
+            watchKey = null;
+            watchText = null;
+            watchUntil = 0f;
         }
 
         public static void Details()

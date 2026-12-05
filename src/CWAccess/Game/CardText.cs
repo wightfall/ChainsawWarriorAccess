@@ -39,6 +39,18 @@ namespace CWAccess.Game
         }
 
         /// <summary>Everything printed on the front of the card.</summary>
+        /// <summary>Whether the card being fought on the board can be escaped now (said in its text).</summary>
+        public static bool EscapableNow(CGame g, StatsCardBase shown)
+        {
+            return g != null && R.Get<bool>(g, "mbCardIsEscapeable");
+        }
+
+        /// <summary>Whether a card offered on a card screen can be escaped (said in its text).</summary>
+        public static bool EscapableOnPicker(StatsCardBase c)
+        {
+            return c != null && c.Escape;
+        }
+
         public static string Full(StatsCardBase card, bool escapable)
         {
             if (card == null) return string.Empty;

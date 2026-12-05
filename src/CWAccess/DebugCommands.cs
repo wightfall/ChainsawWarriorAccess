@@ -37,8 +37,8 @@ namespace CWAccess
         public static void Tick()
         {
             if (!Settings.CommandFile.Value) return;
-            if (Time.realtimeSinceStartup < nextPoll) return;
-            nextPoll = Time.realtimeSinceStartup + 0.2f;
+            if (Clock.Now < nextPoll) return;
+            nextPoll = Clock.Now + 0.2f;
             if (path == null) path = Path.Combine(Entry.ModDir, "commands.txt");
             if (!File.Exists(path)) return;
             string[] lines;
@@ -215,7 +215,7 @@ namespace CWAccess
                     Speaker.Say(Rest(line, p));
                     break;
                 case "perf":
-                    Perf.Start(Time.realtimeSinceStartup, p.Length > 1 ? float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) : 10f);
+                    Perf.Start(Clock.Now, p.Length > 1 ? float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) : 10f);
                     break;
             }
         }

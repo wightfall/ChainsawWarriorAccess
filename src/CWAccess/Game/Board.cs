@@ -18,7 +18,7 @@ namespace CWAccess.Game
 
         public Board(GameObject root)
         {
-            rootId = root != null ? root.GetInstanceID() : 0;
+            rootId = UnityObj.Id(root);
         }
 
         public override string Id => "board:" + rootId;
@@ -34,7 +34,7 @@ namespace CWAccess.Game
             if (!G.InGame) return null;
             GameWatcher.MarkActionsAnnounced();
             // A message spoken a moment ago (the game just started or a dialog closed) is not repeated.
-            bool fresh = Time.realtimeSinceStartup - MessageBoxPatch.LastTime < 2f;
+            bool fresh = Clock.Now - MessageBoxPatch.LastTime < 2f;
             return TextUtil.Join(fresh || !Settings.RepeatMessageOnReturn.Value ? null : G.MessageText, ActionsSummary());
         }
 
@@ -42,8 +42,8 @@ namespace CWAccess.Game
 
         public override bool AnnounceFocusOnEnter => false;
 
-        public static bool CanTurnCard => G.InGame && G.Game.meGameState == EGameState.GS_PreAction && G.Game.mpHouseCard != null
-                                          && G.Game.mpHouseCard.gameObject.activeInHierarchy;
+        public static bool CanTurnCard => G.InGame && G.Game.meGameState == EGameState.GS_PreAction
+                                          && UnityObj.Shown(UnityObj.GameObjectOf(G.Game.mpHouseCard));
 
         public override List<NavItem> Build()
         {
@@ -73,7 +73,7 @@ namespace CWAccess.Game
             items.Add(new NavItem { Key = "card", Text = CardLine, Details = CardDetails });
             items.Add(NavItem.Label("status", Status.Summary));
             CUIScreen hud = G.Hud;
-            if (hud != null && hud.mpEquipmentScreenButton != null)
+            if (UnityObj.Alive(hud) && UnityObj.Alive(hud.mpEquipmentScreenButton))
             {
                 GameObject eq = hud.mpEquipmentScreenButton;
                 items.Add(new NavItem { Key = "equipment", Go = eq, Text = () => Loc.Get("item_equipment_screen") + UIScan.Disabled(eq), Activate = () => ClickPatches.Click(eq) });
@@ -93,7 +93,7 @@ namespace CWAccess.Game
 
         public override void OnEnter()
         {
-            enteredAt = Time.realtimeSinceStartup;
+            enteredAt = Clock.Now;
         }
 
         public override int InitialFocus(List<NavItem> items)
@@ -130,7 +130,7 @@ namespace CWAccess.Game
                     Navigator.Rebuild();
                     Navigator.FocusKey("turn", speak: false);
                     // Right after the board opens its title already listed "F turn over the card".
-                    if (Time.realtimeSinceStartup - enteredAt > 1f) Speaker.Queue(Loc.Get("hint_turn_card"));
+                    if (Settings.TurnCardHint.Value && Clock.Now - enteredAt > 1f) Speaker.Queue(Loc.Get("hint_turn_card"));
                 }
             }
         }
@@ -180,9 +180,9 @@ namespace CWAccess.Game
         private static void OpenPause()
         {
             CUIScreen hud = G.Hud;
-            if (hud == null) return;
-            GameObject pause = FindChildNamed(hud.transform, "Button_Pause");
-            if (pause != null)
+            if (!UnityObj.Alive(hud)) return;
+            GameObject pause = UnityObj.FindChild(UnityObj.GameObjectOf(hud), "Button_Pause");
+            if (UnityObj.Alive(pause))
             {
                 ClickPatches.Click(pause);
                 return;
@@ -190,15 +190,6 @@ namespace CWAccess.Game
             // Fallback: what the pause button does.
             CGameManager.SetPaused(true);
             CUIManager.SetActiveScreen("Pause");
-        }
-
-        public static GameObject FindChildNamed(Transform root, string name)
-        {
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-            {
-                if (t.name == name) return t.gameObject;
-            }
-            return null;
         }
 
         private static string CardLine()
@@ -225,7 +216,7 @@ namespace CWAccess.Game
             if (g.mpCurrentCard == null) return Loc.Get("card_none");
             if (!FlipCardPatch.Flipped) return TextUtil.Join(CardText.Room(g.mpCurrentCard), Loc.Get("card_face_down"));
             StatsCardBase c = g.mpCurrentCombat ?? g.mpCurrentCard;
-            var parts = new List<string> { CardText.Room(g.mpCurrentCard), CardText.Full(c, R.Get<bool>(g, "mbCardIsEscapeable")) };
+            var parts = new List<string> { CardText.Room(g.mpCurrentCard), CardText.Full(c, CardText.EscapableNow(g, c)) };
             if (g.mlCurrentCombat != null && g.mlCurrentCombat.Count > 1)
             {
                 var others = new List<string>();
@@ -295,7 +286,7 @@ namespace CWAccess.Game
                     if (shift)
                     {
                         CUIScreen hud = G.Hud;
-                        if (hud != null && UIScan.IsEnabled(hud.mpEquipmentScreenButton)) ClickPatches.Click(hud.mpEquipmentScreenButton);
+                        if (UnityObj.Alive(hud) && UIScan.IsEnabled(hud.mpEquipmentScreenButton)) ClickPatches.Click(hud.mpEquipmentScreenButton);
                         else Speaker.Say(Loc.Get("state_unavailable"));
                     }
                     else

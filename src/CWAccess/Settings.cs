@@ -85,6 +85,13 @@ namespace CWAccess
         public static readonly Setting<string> Language = new Setting<string>("Language", "auto",
             "Language of the mod: auto (the system language when the mod has it), en, th, or the code of any file in CWAccess\\Languages.");
 
+        public static readonly Setting<string> SpeechOutput = new Setting<string>("SpeechOutput", "auto",
+            "Voice of the mod: auto (NVDA when it runs, otherwise JAWS or the Windows voice through the mod's helper) or helper (the helper even when NVDA runs).")
+            { Fix = v => string.Equals(v, "helper", StringComparison.OrdinalIgnoreCase) ? "helper" : "auto" };
+
+        public static readonly Setting<bool> Braille = new Setting<bool>("Braille", true,
+            "Also show what the mod says on a braille display (through NVDA).");
+
         public static readonly Setting<bool> SpeakRoles = new Setting<bool>("SpeakRoles", true,
             "Say the kind of control after its name (button, slider...).");
 
@@ -109,6 +116,9 @@ namespace CWAccess
         public static readonly Setting<bool> FullCardOnTurn = new Setting<bool>("FullCardOnTurn", true,
             "Read the whole card text when a card is turned over (off: only its name and kind; press C for the rest).");
 
+        public static readonly Setting<bool> TurnCardHint = new Setting<bool>("TurnCardHint", true,
+            "On the game board, say how to turn over a new card when one is waiting.");
+
         public static readonly Setting<int> TimeEveryMinutes = new Setting<int>("TimeEveryMinutes", 10,
             "Say the time left whenever it passes a multiple of this many minutes (0 = never).") { Fix = v => Clamp(v, 0, 60) };
 
@@ -120,6 +130,9 @@ namespace CWAccess
 
         public static readonly Setting<bool> DescribeComic = new Setting<bool>("DescribeComic", true,
             "Describe the pictures of the intro comic.");
+
+        public static readonly Setting<bool> AnnounceAchievementProgress = new Setting<bool>("AnnounceAchievementProgress", true,
+            "Say Steam's progress towards an achievement (Zombie Zapper, 50 of 200). Unlocked achievements are always said.");
 
         // ---- Sound
         public static readonly Setting<bool> SoundCues = new Setting<bool>("SoundCues", true,
@@ -184,7 +197,17 @@ namespace CWAccess
             }
             loading = false;
             Log.LogSpeech = LogSpeech.Value;
-            if (CommandFile.Value) RunInBackground();
+            if (CommandFile.Value)
+            {
+                try
+                {
+                    RunInBackground();
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("Cannot keep running in the background: " + e.Message);
+                }
+            }
             Save();
         }
 
@@ -205,6 +228,15 @@ namespace CWAccess
             CommandFile.Load(cmd ? "True" : "False");
             Log.LogSpeech = LogSpeech.Value;
             Save();
+        }
+
+        /// <summary>Tests: every option at its default (CommandFile too) and no file to save to.</summary>
+        internal static void ResetForTests()
+        {
+            path = null;
+            loading = false;
+            foreach (ISetting s in all) s.Reset();
+            Log.LogSpeech = LogSpeech.Value;
         }
 
         public static void Save()

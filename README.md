@@ -6,7 +6,7 @@ character creation, the equipment shop, every house card, combat, dice rolls, tu
 end screen and achievements, plus a settings panel, sound cues and an English and Thai interface.
 
 The mod speaks through **NVDA** directly, through **JAWS** when it runs, and through **Windows SAPI** voices otherwise.
-Braille displays get the same text through NVDA.
+Braille displays get the same text through NVDA (F2 can switch this off).
 Speech is sent from a thread of its own, so a screen reader that is busy (for example with Tab or Shift, which
 NVDA also handles) never holds up the game.
 
@@ -137,12 +137,15 @@ of the game with whether you have it and what it asks for, which otherwise only 
 Everything the mod does can be changed in the game with **F2** and is saved at once in `CWAccess\CWAccess.ini`:
 
 - **Language** of the mod (automatic follows the system language when the mod has it; English; Thai).
+- **Speech output**: automatic (NVDA when it runs, otherwise JAWS or the Windows voice through the mod's helper), or the
+  helper even when NVDA runs, so the game has a voice of its own.
+- Showing the speech on a **braille display** through NVDA (on by default).
 - Saying the kind of control (button, slider) or only names.
 - **Saying the position** of the item in the list of the screen ("New Game, button, 1 of 10"; on by default). The
   cards of card screens always say their own place among the cards of their kind ("2 of 7").
 - Each kind of announcement: choices, dice, stat changes, equipment, the room of each new card, the whole card or only
-  its name when turned over, tutorial boxes, repeating the last message on the board, the comic descriptions, and
-  how often the time left is said.
+  its name when turned over, the hint to turn over a new card, tutorial boxes, repeating the last message on the
+  board, the comic descriptions, Steam's achievement progress, and how often the time left is said.
 - **Sound cues** on or off, their overall volume, and the volume of each of the 25 cues (Left/Right change it and play
   the cue; I says what the cue means).
 - Writing the speech to `CWAccess\CWAccess.log`, and **Reset all settings to their defaults** (press Enter twice).
