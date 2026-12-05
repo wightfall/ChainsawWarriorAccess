@@ -209,54 +209,91 @@ game's DLLs, which are not part of this repository).
 dotnet test tests\CWAccess.Tests
 ```
 
-If the game is not in the default Steam folder: `.\tools\package.ps1 -GameDir "D:\Games\ChainsawWarrior"`
-(and `CWACCESS_GAME_DIR` for the tests). `package.ps1` also checks every program file of the release for signs of a
-file-infecting virus before you publish.
+`package.ps1` also checks that `Entry.Version` in `src\CWAccess\Entry.cs` is the `<Version>` of `Directory.Build.props`,
+and every program file of the release for signs of a file-infecting virus before you publish. It never copies anything
+into the game.
 
 While developing, `dotnet build src\CWAccess\CWAccess.csproj` copies the mod straight into the game's `CWAccess` folder
-(close the game first).
+(close the game first); `-p:DeployToGame=false` only builds it.
+
+### The game in another folder
+
+The build finds the game's DLLs in the default Steam folder, `C:\Program Files (x86)\Steam\steamapps\common\ChainsawWarrior`.
+When the game is somewhere else, give its folder to the build and to the tests:
+
+```powershell
+.\tools\package.ps1 -GameDir "D:\Games\ChainsawWarrior"
+dotnet build src\CWAccess\CWAccess.csproj -p:GameDir="D:\Games\ChainsawWarrior"
+dotnet test tests\CWAccess.Tests -p:GameDir="D:\Games\ChainsawWarrior"
+```
+
+The tests read the game's files from the folder their build compiled against (the test project writes it into the
+test assembly), so the one setting serves both. `CWACCESS_GAME_DIR`, which older instructions gave the tests, still
+works when it names the same folder; when it names another, a test fails and says which folder to build with.
+
+### Debug commands
 
 For testing, `CommandFile = true` in `CWAccess.ini` makes the mod read commands from `CWAccess\commands.txt` (one per
-line) and keep running in the background. Besides keys (`key DownArrow`, `key E shift`) there are commands that set up
-rare situations, so every part of the game can be checked without waiting for it to come up:
+line; it looks five times a second and removes the file once read) and keep running in the background. Each line goes
+to `CWAccess\CWAccess.log` after `[cmd]`; a line that cannot be run is followed by a `[Warn]` line that says why (an
+unknown command, a key, field, game state or number that does not exist, no game in progress). Commands, keys, fields
+and names of the game's states may be written in any case. Besides keys there are commands that set up rare
+situations, so every part of the game can be checked without waiting for it to come up:
 
 | Command | Effect |
 |---------|--------|
+| `key DownArrow`, `key E shift`, `key F1 ctrl shift` | press a key (Unity's KeyCode names: `Return`, `Escape`, `Alpha1`, `F`...), with Shift or Control held |
+| `say text` | speak the text |
+| `state` | write the screen, the mod's screen and, in a game, its state and choices to the log, on the line after the command |
+| `dump` | write the objects of the screen and the mod's items to the log (Ctrl+Shift+D does the same, also without `CommandFile`) |
+| `dumpgo HelpGuide_Contents` | write a shown object and everything under it to the log |
+| `dumptexts` | write the game's text table to `CWAccess\game-texts.txt` |
+| `dumplabels` | write the texts of every label of the scene that are not in the game's text table to `CWAccess\labels-<scene>.txt` |
+| `dumpcards` | write every house and equipment card to `CWAccess\cards.txt` |
+| `gametemplate` | write `CWAccess\Languages\game\template.txt` again |
 | `card Agent09` | put that house card on top of the deck while a card lies face down (`dumpcards` lists them) |
 | `give Laser` | add an equipment card (part of its name) |
-| `stat mnWounds 3` | set a player value (`mnExitRounds`, `mnBypassRounds`, `mnCurrentTime` ...) |
+| `stat mnWounds 3` | set a player value (`mnExitRounds`, `mnBypassRounds`, `mnCurrentTime`, `meSkill ST_Hiding` ...) |
 | `skill ST_Climbing` | change the skill |
 | `gamestate GS_ResponceLucky` | jump to a game state (lucky shot, losing equipment ...) |
-| `screen SteamError` | show a screen of the current scene |
-| `endscreen lose_venom` | show the game-over screen without ending the game (no scores or Steam stats) |
-| `dump`, `state`, `dumptexts`, `dumplabels`, `gametemplate` | write the screen, state, texts or template to the log / mod folder |
-| `dumpgo HelpGuide_Contents` | write an object of the screen and everything under it to the log |
+| `screen SteamError` | show a screen of the current scene (a name that is not there lists those that are) |
+| `endscreen lose_venom` | show the game-over screen without ending the game (no scores or Steam stats; `lose_time` when no ending is given) |
+| `speech host`, `speech auto` | speak through the mod's JAWS/SAPI helper even when NVDA runs / choose the voice automatically again |
+| `shot comic/s1_001` | save a screenshot in the `CWAccess` folder (`shot.png` when no name is given) |
 | `perf 10` | measure for 10 seconds how long the mod's work takes each frame (written to the log) |
 | `achievements` | list the game's achievements, which are unlocked, and what the mod says for each (changes nothing) |
 | `keybindings` | list key bindings the game itself has on buttons, which would act on keys besides the mod (there are none; changes nothing) |
 | `steamachievements` | list Steam's own achievements of the game with their names and descriptions (changes nothing) |
 | `achievementsay ACHIEVEMENT_WIN_HARD` | say what the mod says when that achievement is unlocked (Steam is not touched) |
 | `achievementprogress ACHIEVEMENT_KILLS_TOTAL` | show Steam's progress pop-up for it (1 of 100; changes nothing), to check that the mod hears and says Steam's reports |
+| `help` | write every command and what it takes to the log |
 
 Switch `CommandFile` off again afterwards.
 
-Projects:
+### Projects and tests
 
 - `src/CWAccess` - the mod (C#, .NET 3.5 for the game's Unity 4.6 Mono runtime, HarmonyX patches).
 - `src/CWAccess.Boot` - the tiny loader the game calls; loads the mod and logs any failure.
 - `src/CWAccess.Installer` - `CWAccess-Setup.exe`: installer and updater (Windows Forms, Mono.Cecil).
 - `src/CWAccess.SpeechHost` - speech through JAWS or SAPI for players without NVDA.
-- `tests/CWAccess.Tests` - unit tests: language files, the Thai translations of the mod, setup and game texts, the
-  translation of the game's texts (whole texts and texts with filled-in parts), live reloading, the templates, settings
-  and their language, sound cues, the F1 keys of each kind of screen, Page Up / Page Down groups, the cached lookups of
-  the game's fields, equipment gained and lost counted per kind of card, the groups of every language file, letters
-  that find items by their English name on screen, an
-  explanation for every kind of choice the game has, the names and descriptions of all 23 achievements, the
-  position in lists, a partly translated future language (every missing or broken line in English) and how fast a
-  language loads and is spoken, the installer (a real install, update
-  and uninstall on a copy of the game's DLL, the setup replacing itself while it runs from the game folder, and its read-only events and What's new boxes), and
-  checks that every part of the game the mod reaches by name still exists. `CWACCESS_UPDATE_LANGUAGES=1` rewrites
-  `Languages\template.txt` after adding texts and puts every language file back into its groups.
+- `tests/CWAccess.Tests` - unit tests (xUnit), run one at a time because the mod keeps its state in static fields.
+
+The tests run the mod's own code outside the game, where Unity's engine does not exist: the screens, buttons and labels
+are stand-ins the tests make, while the game's data (a game in progress, its player, cards, texts and achievements)
+are the game's own classes, filled in by the tests. They check the language files (their format, the Thai
+translations of the mod, the setup and the game's texts, their groups, the templates, live reloading, a partly
+translated language), the translation of the game's texts, settings and the F2 panel, sound cues, the F1 keys of each
+kind of screen, moving through lists (groups, positions, letters), what the board and the status say, achievements,
+the speech queue, the debug commands' checking of their arguments, the mod's own tools (log, reflection, texts), the
+installer on a copy of the game's DLL (install, update, uninstall), that every version number is the same, and that
+the private fields and methods the mod reaches by name, the methods it patches, the loader's hook and the screens it
+knows exist in the game's `Assembly-CSharp.dll`.
+
+They do not run the game: Unity drawing and switching screens, the game's own rules, real key presses, NVDA, JAWS or
+SAPI speaking, sounds playing and Steam are checked in the running game, with the debug commands above. The names of
+the objects on screen and the game's text keys the mod looks up are not checked by the tests either.
+`CWACCESS_UPDATE_LANGUAGES=1` rewrites `Languages\template.txt` after adding texts and puts every language file back
+into its groups.
 
 This repository contains no code or assets of the game.
 

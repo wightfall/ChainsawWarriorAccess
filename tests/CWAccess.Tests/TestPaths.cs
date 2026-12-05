@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 
 // Several tests switch the mod's language and the game's text table, which are static: run them one at a time.
 [assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
@@ -25,13 +26,36 @@ namespace CWAccess.Tests
 
         public static string Thai => Path.Combine(ModSource, "Languages", "th.txt");
 
-        /// <summary>The game's Managed folder (from Directory.Build.props or CWACCESS_GAME_DIR).</summary>
+        /// <summary>Where Steam installs the game; Directory.Build.props uses the same folder when no other is given.</summary>
+        public const string DefaultGameDir = @"C:\Program Files (x86)\Steam\steamapps\common\ChainsawWarrior";
+
+        /// <summary>
+        /// The game's Managed folder the tests were compiled against: Directory.Build.props's, or the one given with
+        /// dotnet test -p:GameDir=... (the test project writes it into this assembly). The default Steam folder when an
+        /// older build did not write it.
+        /// </summary>
+        public static string BuiltManaged
+        {
+            get
+            {
+                foreach (AssemblyMetadataAttribute a in typeof(TestPaths).Assembly.GetCustomAttributes(typeof(AssemblyMetadataAttribute), false))
+                {
+                    if (a.Key == "CWAccess.ManagedDir" && !string.IsNullOrEmpty(a.Value)) return a.Value;
+                }
+                return Path.Combine(DefaultGameDir, "CWSteamPC_Data", "Managed");
+            }
+        }
+
+        /// <summary>
+        /// The game's Managed folder the tests read: CWACCESS_GAME_DIR's when it is set (older instructions; GameFolderTests
+        /// fails when it is not the folder of the build), otherwise the one the tests were compiled against.
+        /// </summary>
         public static string Managed
         {
             get
             {
-                string game = Environment.GetEnvironmentVariable("CWACCESS_GAME_DIR") ?? @"C:\Program Files (x86)\Steam\steamapps\common\ChainsawWarrior";
-                return Path.Combine(game, "CWSteamPC_Data", "Managed");
+                string game = Environment.GetEnvironmentVariable("CWACCESS_GAME_DIR");
+                return string.IsNullOrEmpty(game) ? BuiltManaged : Path.Combine(game, "CWSteamPC_Data", "Managed");
             }
         }
 

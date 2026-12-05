@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using CWAccess.Game;
 using CWAccess.Nav;
@@ -9,28 +12,80 @@ using UnityEngine;
 
 namespace CWAccess
 {
+    /// <summary>One line of the command file, taken apart and checked by DebugCommands.Parse.</summary>
+    internal sealed class DebugCommand
+    {
+        public DebugCommand(string name, string text, string[] args)
+        {
+            Name = name;
+            Text = text;
+            Args = args;
+        }
+
+        /// <summary>The command in lower case: "key", "stat"...</summary>
+        public readonly string Name;
+
+        /// <summary>Everything after the command, trimmed: the text to say, a card id, an equipment or object name.</summary>
+        public readonly string Text;
+
+        /// <summary>The words after the command.</summary>
+        public readonly string[] Args;
+
+        /// <summary>
+        /// The argument as the command uses it. key: the KeyCode; stat: the new value, of the field's type; skill: an
+        /// ESkillType; gamestate: an EGameState; endscreen: an EEndGameType; perf: the seconds (a float); speech: "host"
+        /// or "auto"; shot, achievementsay, achievementprogress: the name or id. The default when none was given.
+        /// </summary>
+        public object Value;
+
+        /// <summary>stat: the player's field (PlayerStats).</summary>
+        public FieldInfo Field;
+
+        /// <summary>key: Shift held with the key.</summary>
+        public bool Shift;
+
+        /// <summary>key: Control held with the key.</summary>
+        public bool Ctrl;
+    }
+
     /// <summary>
-    /// Developer testing only (setting CommandFile, off by default): reads commands from CWAccess\commands.txt so
-    /// the mod can be driven, and rare game situations set up, without the game window having focus.
-    /// Commands, one per line:
-    ///   key UpArrow [shift] [ctrl]   press a key            say text        speak
-    ///   dump / dumpgo name           log the screen / an object tree
-    ///   state                        log the screen and game state
-    ///   endscreen [type]             show the game-over screen (no scores or Steam stats are written)
-    ///   speech host|auto             force the SAPI/JAWS helper / back to automatic
-    ///   dumptexts / dumplabels       write the game's text table / every label of the scene to the mod folder
-    ///   dumpcards                    write all house and equipment cards to the mod folder
-    ///   card id                      put that house card on top of the deck (while a card lies face down)
-    ///   give name                    add an equipment card (part of its name) to the player
-    ///   stat field value             set a PlayerStats field (mnWounds, mnPoison, mnCurrentTime ...)
-    ///   skill ST_Climbing            change the player's skill
-    ///   gamestate GS_ResponceLucky   set the game's state (rare branches)
-    ///   screen name                  switch to a screen of the scene (SteamError, LoadScreen ...)
-    ///   gametemplate                 rewrite Languages\game\template.txt
-    ///   shot name                    screenshot
+    /// Developer testing only (setting CommandFile, off by default): reads commands from CWAccess\commands.txt, one per
+    /// line, so the mod can be driven, and rare game situations set up, without the game window having focus. Usage
+    /// lists the commands (the README says what each does; "help" writes them to the log). Each line is first checked by
+    /// Parse, which needs no game, then run; a line that cannot be run is logged as a warning that says why.
     /// </summary>
     internal static class DebugCommands
     {
+        /// <summary>Every command with what it takes; the first word is the command.</summary>
+        internal static readonly string[] Usage =
+        {
+            "key KeyName [shift] [ctrl]",
+            "say text",
+            "state",
+            "dump",
+            "dumpgo ObjectName",
+            "dumptexts",
+            "dumplabels",
+            "dumpcards",
+            "gametemplate",
+            "card CardId",
+            "give EquipmentName",
+            "stat FieldName value",
+            "skill ST_Name",
+            "gamestate GS_Name",
+            "screen ScreenName",
+            "endscreen [EndType]",
+            "speech [host|auto]",
+            "shot [name]",
+            "perf [seconds]",
+            "achievements",
+            "achievementsay [AchievementId]",
+            "achievementprogress [AchievementId]",
+            "steamachievements",
+            "keybindings",
+            "help",
+        };
+
         private static float nextPoll;
         private static string path;
 
@@ -39,187 +94,498 @@ namespace CWAccess
             if (!Settings.CommandFile.Value) return;
             if (Clock.Now < nextPoll) return;
             nextPoll = Clock.Now + 0.2f;
-            if (path == null) path = Path.Combine(Entry.ModDir, "commands.txt");
-            if (!File.Exists(path)) return;
+            if (path == null)
+            {
+                if (Entry.ModDir == null) return;
+                path = Path.Combine(Entry.ModDir, "commands.txt");
+            }
+            string taken = path + ".reading";
+            if (!File.Exists(path) && !File.Exists(taken)) return;
             string[] lines;
             try
             {
-                lines = File.ReadAllLines(path);
-                File.Delete(path);
+                // Moved away before it is read: lines a script adds meanwhile go into a new commands.txt, read at the
+                // next poll, instead of being deleted unread with this one. A file left by a failed read comes first.
+                if (!File.Exists(taken)) File.Move(path, taken);
+                lines = File.ReadAllLines(taken);
+                File.Delete(taken);
             }
             catch (Exception)
             {
+                // Still being written: next time.
                 return;
             }
-            foreach (string raw in lines)
+            foreach (string raw in lines) Execute(raw);
+        }
+
+        /// <summary>Tests: nothing read yet, the command file not looked for yet.</summary>
+        internal static void ResetForTests()
+        {
+            nextPoll = 0f;
+            path = null;
+        }
+
+        /// <summary>Checks and runs one line; a line that cannot be run is logged as a warning, a command that fails as an error.</summary>
+        internal static void Execute(string raw)
+        {
+            string line = (raw ?? string.Empty).Trim();
+            if (line.Length == 0) return;
+            // The scripts that drive the game read the line after "[cmd] state" as the state: nothing may come between.
+            Log.Info("[cmd] " + line);
+            DebugCommand c = Parse(line, out string error);
+            if (c == null)
             {
-                string line = raw.Trim();
-                if (line.Length == 0) continue;
-                Log.Info("[cmd] " + line);
-                try
-                {
-                    Run(line);
-                }
-                catch (Exception e)
-                {
-                    Log.Error("Command failed: " + e);
-                }
+                Log.Warn(error);
+                return;
+            }
+            try
+            {
+                Run(c);
+            }
+            catch (Exception e)
+            {
+                Log.Error("Command failed: " + e);
             }
         }
 
-        private static string Rest(string line, string[] p)
+        /// <summary>
+        /// Takes a line apart and checks its arguments, without the game: null, and the reason in error, for a line that
+        /// is not a command or whose arguments are wrong. Commands are found in any case; so are key, state and enum names.
+        /// </summary>
+        internal static DebugCommand Parse(string line, out string error)
         {
-            return p.Length > 1 ? line.Substring(p[0].Length + 1).Trim() : string.Empty;
+            string trimmed = (line ?? string.Empty).Trim();
+            string[] words = trimmed.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0)
+            {
+                error = "No command";
+                return null;
+            }
+            var args = new string[words.Length - 1];
+            Array.Copy(words, 1, args, 0, args.Length);
+            var c = new DebugCommand(words[0].ToLowerInvariant(), trimmed.Substring(words[0].Length).Trim(), args);
+            error = Check(c);
+            return error == null ? c : null;
         }
 
-        private static void Run(string line)
+        /// <summary>Null when the command's arguments are right (and its Value set), else what is wrong.</summary>
+        private static string Check(DebugCommand c)
         {
-            string[] p = line.Split(' ');
-            switch (p[0])
+            string[] a = c.Args;
+            switch (c.Name)
+            {
+                case "state":
+                case "dump":
+                case "dumptexts":
+                case "dumplabels":
+                case "dumpcards":
+                case "gametemplate":
+                case "achievements":
+                case "steamachievements":
+                case "keybindings":
+                case "help":
+                    return a.Length == 0 ? null : c.Name + ": takes nothing after it (" + c.Text + ")";
+                case "say":
+                case "dumpgo":
+                case "card":
+                case "give":
+                case "screen":
+                    return c.Text.Length > 0 ? null : Needs(c);
+                case "key":
+                    return CheckKey(c);
+                case "stat":
+                    return CheckStat(c);
+                case "skill":
+                    return a.Length == 1 ? EnumValue(c, a[0], typeof(ESkillType), "skill") : Needs(c);
+                case "gamestate":
+                    return a.Length == 1 ? EnumValue(c, a[0], typeof(EGameState), "game state") : Needs(c);
+                case "endscreen":
+                    if (a.Length == 0)
+                    {
+                        c.Value = EEndGameType.lose_time;
+                        return null;
+                    }
+                    return a.Length == 1 ? EnumValue(c, a[0], typeof(EEndGameType), "end") : Needs(c);
+                case "speech":
+                    if (a.Length > 1 || (a.Length == 1 && !Is(a[0], "host") && !Is(a[0], "auto"))) return Needs(c);
+                    c.Value = a.Length == 1 && Is(a[0], "host") ? "host" : "auto";
+                    return null;
+                case "shot":
+                    c.Value = c.Text.Length > 0 ? c.Text : "shot";
+                    return null;
+                case "achievementsay":
+                    if (a.Length > 1) return Needs(c);
+                    c.Value = a.Length == 1 ? a[0] : "ACHIEVEMENT_WIN_HARD";
+                    return null;
+                case "achievementprogress":
+                    if (a.Length > 1) return Needs(c);
+                    c.Value = a.Length == 1 ? a[0] : "ACHIEVEMENT_KILLS_TOTAL";
+                    return null;
+                case "perf":
+                    return CheckPerf(c);
+                default:
+                    return "Unknown command: " + c.Name + " (\"help\" lists the commands)";
+            }
+        }
+
+        private static string CheckKey(DebugCommand c)
+        {
+            string[] a = c.Args;
+            if (a.Length == 0) return Needs(c);
+            if (!TryEnum(typeof(KeyCode), a[0], out object key)) return "key: no key " + a[0] + " (Unity's KeyCode names: DownArrow, Return, F1, Alpha1, A...)";
+            c.Value = key;
+            for (int i = 1; i < a.Length; i++)
+            {
+                if (Is(a[i], "shift")) c.Shift = true;
+                else if (Is(a[i], "ctrl")) c.Ctrl = true;
+                else return "key: " + a[i] + " is neither shift nor ctrl";
+            }
+            return null;
+        }
+
+        private static string CheckStat(DebugCommand c)
+        {
+            string[] a = c.Args;
+            if (a.Length != 2) return Needs(c);
+            const BindingFlags Fields = BindingFlags.Public | BindingFlags.Instance;
+            FieldInfo f = typeof(PlayerStats).GetField(a[0], Fields) ?? typeof(PlayerStats).GetField(a[0], Fields | BindingFlags.IgnoreCase);
+            if (f == null) return "stat: the player has no field " + a[0] + " (mnWounds, mnEndurance, mnPoison, mnRadiation, mnHtH, mnMarksman, mnReflex, mnCurrentTime...)";
+            Type t = f.FieldType;
+            c.Field = f;
+            if (t.IsEnum) return EnumValue(c, a[1], t, f.Name);
+            if (!typeof(IConvertible).IsAssignableFrom(t)) return "stat: " + f.Name + " is a " + t.Name + ", which cannot be set from text";
+            try
+            {
+                c.Value = Convert.ChangeType(a[1], t, CultureInfo.InvariantCulture);
+                return null;
+            }
+            catch (Exception e)
+            {
+                if (e is FormatException || e is OverflowException || e is InvalidCastException) return "stat: " + a[1] + " is not a value for " + f.Name + " (" + t.Name + ")";
+                throw;
+            }
+        }
+
+        private static string CheckPerf(DebugCommand c)
+        {
+            string[] a = c.Args;
+            if (a.Length == 0)
+            {
+                c.Value = 10f;
+                return null;
+            }
+            float seconds;
+            try
+            {
+                seconds = a.Length == 1 ? float.Parse(a[0], NumberStyles.Float, CultureInfo.InvariantCulture) : float.NaN;
+            }
+            catch (Exception e)
+            {
+                if (!(e is FormatException || e is OverflowException)) throw;
+                seconds = float.NaN;
+            }
+            // Not "seconds <= 0": that lets NaN through.
+            if (!(seconds > 0f) || float.IsInfinity(seconds)) return "perf: " + c.Text + " is not a number of seconds above 0";
+            c.Value = seconds;
+            return null;
+        }
+
+        /// <summary>Sets c.Value to the value of the enum named word (any case; names only, not numbers).</summary>
+        private static string EnumValue(DebugCommand c, string word, Type type, string what)
+        {
+            if (TryEnum(type, word, out object value))
+            {
+                c.Value = value;
+                return null;
+            }
+            return c.Name + ": no " + what + " " + word + " (" + string.Join(", ", System.Enum.GetNames(type)) + ")";
+        }
+
+        private static bool TryEnum(Type type, string word, out object value)
+        {
+            foreach (string n in System.Enum.GetNames(type))
+            {
+                if (!Is(n, word)) continue;
+                value = System.Enum.Parse(type, n);
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
+        private static bool Is(string a, string b)
+        {
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string Needs(DebugCommand c)
+        {
+            foreach (string u in Usage)
+            {
+                if (u == c.Name || u.StartsWith(c.Name + " ")) return c.Name + ": use " + u;
+            }
+            return c.Name + ": wrong arguments";
+        }
+
+        /// <summary>Runs a checked command. What it needs of the game (a game in progress, a screen) is checked here.</summary>
+        internal static void Run(DebugCommand c)
+        {
+            switch (c.Name)
             {
                 case "key":
-                    {
-                        var key = (KeyCode)Enum.Parse(typeof(KeyCode), p[1], true);
-                        bool shift = Array.IndexOf(p, "shift") > 0;
-                        bool ctrl = Array.IndexOf(p, "ctrl") > 0;
-                        AccessController.InjectKey(key, shift, ctrl);
-                        break;
-                    }
+                    AccessController.InjectKey((KeyCode)c.Value, c.Shift, c.Ctrl);
+                    break;
+                case "say":
+                    Speaker.Say(c.Text);
+                    break;
+                case "state":
+                    Log.Info(StateLine());
+                    break;
+                case "help":
+                    foreach (string u in Usage) Log.Info("command: " + u);
+                    break;
                 case "dump":
                     Diagnostics.DumpScreen();
                     break;
-                case "state":
-                    Log.Info("Screen " + G.CurrentScreenName + " context " + (Navigator.Context != null ? Navigator.Context.Id : "none")
-                             + (G.InGame ? " game state " + G.Game.meGameState + " actions " + string.Join(",", Array.ConvertAll(G.Actions, a => a.ToString())) : string.Empty));
-                    break;
-                case "endscreen":
-                    {
-                        GameObject end = CUIManager.GetScreen("EndGame");
-                        if (end == null) break;
-                        var type = p.Length > 1 ? (EEndGameType)Enum.Parse(typeof(EEndGameType), p[1], true) : EEndGameType.lose_time;
-                        CEndScreen screen = end.GetComponent<CEndScreen>();
-                        screen.SetCompetitionState(false);
-                        screen.SetEndText(type, 1234);
-                        CUIManager.SetActiveScreen("EndGame", 0.1f, 0.1f, false, true);
-                        break;
-                    }
-                case "speech":
-                    Speaker.Force(p.Length > 1 ? p[1] : string.Empty);
+                case "dumpgo":
+                    Diagnostics.DumpObject(c.Text);
                     break;
                 case "dumptexts":
-                    {
-                        var table = GameText.Table;
-                        var sb = new StringBuilder();
-                        if (table != null) foreach (var kv in table) sb.Append(kv.Key).Append(" = ").Append(kv.Value.Replace("\r", "").Replace("\n", "\\n")).Append('\n');
-                        File.WriteAllText(Path.Combine(Entry.ModDir, "game-texts.txt"), sb.ToString(), new UTF8Encoding(false));
-                        Log.Info("Wrote " + (table != null ? table.Count : 0) + " game texts");
-                        break;
-                    }
+                    DumpTexts();
+                    break;
                 case "dumplabels":
-                    {
-                        // Every label text loaded in this scene (active or not) that is not in the game's text table.
-                        var known = new HashSet<string>();
-                        if (GameText.Table != null) foreach (string v in GameText.Table.Values) known.Add(TextUtil.CleanRaw(v));
-                        var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
-                        foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(typeof(UILabel)))
-                        {
-                            var l = o as UILabel;
-                            if (l == null) continue;
-                            string t = TextUtil.CleanRaw(l.text);
-                            if (t.Length == 0 || known.Contains(t)) continue;
-                            found[t] = l.name;
-                        }
-                        var sb = new StringBuilder();
-                        foreach (var kv in found) sb.Append(kv.Key).Append("\t").Append(kv.Value).Append('\n');
-                        File.WriteAllText(Path.Combine(Entry.ModDir, "labels-" + Application.loadedLevelName + ".txt"), sb.ToString(), new UTF8Encoding(false));
-                        Log.Info("Wrote " + found.Count + " labels of scene " + Application.loadedLevelName);
-                        break;
-                    }
+                    DumpLabels();
+                    break;
                 case "dumpcards":
                     DumpCards();
                     break;
+                case "gametemplate":
+                    WriteGameTemplate();
+                    break;
                 case "card":
-                    ForceCard(Rest(line, p));
+                    ForceCard(c.Text);
                     break;
                 case "give":
-                    Give(Rest(line, p));
+                    Give(c.Text);
                     break;
                 case "stat":
-                    {
-                        System.Reflection.FieldInfo f = typeof(PlayerStats).GetField(p[1]);
-                        if (f == null || !G.InGame) break;
-                        f.SetValue(G.Game.mpPlayer, Convert.ChangeType(p[2], f.FieldType));
-                        Log.Info("Set " + p[1] + " = " + p[2]);
-                        break;
-                    }
-                case "gamestate":
-                    // Testing rare branches (lucky shot after a tied round ...): sets the game's state directly.
-                    if (G.InGame) G.Game.GameState = (EGameState)Enum.Parse(typeof(EGameState), p[1], true);
+                    SetStat(c.Field, c.Value);
                     break;
                 case "skill":
-                    if (G.InGame) G.Game.Skill = (ESkillType)Enum.Parse(typeof(ESkillType), p[1], true);
+                    if (InGame(c)) SetSkill((ESkillType)c.Value);
+                    break;
+                case "gamestate":
+                    // Testing rare branches (lucky shot after a tied round ...): sets the game's state directly.
+                    if (InGame(c)) SetGameState((EGameState)c.Value);
                     break;
                 case "screen":
-                    CUIManager.SetActiveScreen(p[1], 0.1f, 0.1f, false, true);
+                    ShowScreen(c.Text);
+                    break;
+                case "endscreen":
+                    ShowEndScreen((EEndGameType)c.Value);
+                    break;
+                case "speech":
+                    Speaker.Force((string)c.Value);
                     break;
                 case "shot":
-                    Application.CaptureScreenshot(Path.Combine(Entry.ModDir, (p.Length > 1 ? p[1] : "shot") + ".png"));
-                    break;
-                case "gametemplate":
-                    Log.Info("Wrote " + GameText.WriteTemplate(Entry.ModDir));
-                    break;
-                case "dumpgo":
-                    Diagnostics.DumpObject(Rest(line, p));
-                    break;
-                case "achievements":
-                    // Read only: the game's achievements and whether Steam has them unlocked.
-                    foreach (Achievement a in CStatsManager.Achievements)
-                    {
-                        bool had = AurochDigital.StatsAndAchievements.instance != null && AurochDigital.StatsAndAchievements.instance.DidGetAchievement(a.ID);
-                        Log.Info("achievement " + a.ID + " = " + G.Text(a.Name) + (had ? " (unlocked)" : string.Empty) + ": " + Patches.Achievements.Unlocked(a.ID));
-                    }
-                    break;
-                case "keybindings":
-                    // Read only: the game's own key bindings on buttons (they would act on keys besides the mod).
-                    foreach (UIButtonKeyBinding b in Resources.FindObjectsOfTypeAll(typeof(UIButtonKeyBinding)))
-                    {
-                        Log.Info("keybinding " + b.gameObject.name + " = " + b.keyCode + (b.enabled ? string.Empty : " (off)") + " in " + (b.transform.root != null ? b.transform.root.name : "?"));
-                    }
-                    foreach (UIButtonKeys k in Resources.FindObjectsOfTypeAll(typeof(UIButtonKeys)))
-                    {
-                        Log.Info("buttonkeys " + k.gameObject.name + " in " + (k.transform.root != null ? k.transform.root.name : "?"));
-                    }
-                    Log.Info("keybindings: done");
-                    break;
-                case "steamachievements":
-                    // Read only: Steam's own list (id, name, description in Steam's language).
-                    for (uint i = 0; i < Steamworks.SteamUserStats.GetNumAchievements(); i++)
-                    {
-                        string sid = Steamworks.SteamUserStats.GetAchievementName(i);
-                        Log.Info("steam " + sid + " | " + Steamworks.SteamUserStats.GetAchievementDisplayAttribute(sid, "name") + " | " + Steamworks.SteamUserStats.GetAchievementDisplayAttribute(sid, "desc"));
-                    }
-                    break;
-                case "achievementprogress":
-                    {
-                        // Shows Steam's progress pop-up for an achievement (changes nothing): Steam then reports it,
-                        // which checks that the mod hears Steam's reports and says them.
-                        string id = p.Length > 1 ? p[1] : "ACHIEVEMENT_KILLS_TOTAL";
-                        Log.Info("IndicateAchievementProgress " + id + ": " + Steamworks.SteamUserStats.IndicateAchievementProgress(id, 1, 100));
-                        break;
-                    }
-                case "achievementsay":
-                    // What the mod says when this achievement is unlocked (speaks only; Steam is not touched).
-                    Speaker.Say(Patches.Achievements.Unlocked(p.Length > 1 ? p[1] : "ACHIEVEMENT_WIN_HARD"));
-                    break;
-                case "say":
-                    Speaker.Say(Rest(line, p));
+                    Screenshot((string)c.Value);
                     break;
                 case "perf":
-                    Perf.Start(Clock.Now, p.Length > 1 ? float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) : 10f);
+                    Perf.Start(Clock.Now, (float)c.Value);
+                    break;
+                case "achievements":
+                    ListAchievements();
+                    break;
+                case "achievementsay":
+                    // What the mod says when this achievement is unlocked (speaks only; Steam is not touched).
+                    Speaker.Say(Patches.Achievements.Unlocked((string)c.Value));
+                    break;
+                case "achievementprogress":
+                    ShowAchievementProgress((string)c.Value);
+                    break;
+                case "steamachievements":
+                    ListSteamAchievements();
+                    break;
+                case "keybindings":
+                    ListKeyBindings();
                     break;
             }
         }
 
+        /// <summary>"Screen Game context board game state GS_PreAction actions AT_TurnCard": the scripts read this line.</summary>
+        internal static string StateLine()
+        {
+            return "Screen " + G.CurrentScreenName + " context " + (Navigator.Context != null ? Navigator.Context.Id : "none")
+                   + (G.InGame ? " game state " + G.Game.meGameState + " actions " + string.Join(",", Array.ConvertAll(G.Actions, a => a.ToString())) : string.Empty);
+        }
+
+        private static bool InGame(DebugCommand c)
+        {
+            if (G.InGame) return true;
+            Log.Warn(c.Name + ": no game in progress");
+            return false;
+        }
+
+        private static void SetStat(FieldInfo f, object value)
+        {
+            if (!G.InGame)
+            {
+                Log.Warn("stat: no game in progress");
+                return;
+            }
+            f.SetValue(G.Game.mpPlayer, value);
+            Log.Info("Set " + f.Name + " = " + value);
+        }
+
+        private static void ShowScreen(string name)
+        {
+            var screens = R.GetStatic<Dictionary<string, GameObject>>(typeof(CUIManager), "mGameScreens");
+            if (screens != null)
+            {
+                foreach (string known in screens.Keys)
+                {
+                    if (!Is(known, name)) continue;
+                    SetActiveScreen(known);
+                    return;
+                }
+            }
+            var names = screens != null ? new List<string>(screens.Keys) : new List<string>();
+            names.Sort(StringComparer.Ordinal);
+            Log.Warn("screen: no screen " + name + " in this scene (" + string.Join(", ", names.ToArray()) + ")");
+        }
+
+        // The methods below call into Unity or Steam, which exist only in the game: each is a method of its own that is
+        // never copied into its caller, so the rest of this class runs in the tests.
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetActiveScreen(string name)
+        {
+            CUIManager.SetActiveScreen(name, 0.1f, 0.1f, false, true);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetSkill(ESkillType skill)
+        {
+            G.Game.Skill = skill;
+            Log.Info("Skill " + skill);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetGameState(EGameState state)
+        {
+            G.Game.GameState = state;
+            Log.Info("Game state " + state);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowEndScreen(EEndGameType type)
+        {
+            GameObject end = CUIManager.GetScreen("EndGame");
+            CEndScreen screen = end != null ? end.GetComponent<CEndScreen>() : null;
+            if (screen == null)
+            {
+                Log.Warn("endscreen: the game-over screen is not in this scene");
+                return;
+            }
+            // No scores or Steam stats are written: only the screen is shown.
+            screen.SetCompetitionState(false);
+            screen.SetEndText(type, 1234);
+            CUIManager.SetActiveScreen("EndGame", 0.1f, 0.1f, false, true);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Screenshot(string name)
+        {
+            string file = Path.Combine(Entry.ModDir, name + ".png");
+            // "shot comic/s1_001" saves into a folder of its own.
+            string dir = Path.GetDirectoryName(file);
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            Application.CaptureScreenshot(file);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteGameTemplate()
+        {
+            Log.Info("Wrote " + GameText.WriteTemplate(Entry.ModDir));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void DumpTexts()
+        {
+            var table = GameText.Table;
+            var sb = new StringBuilder();
+            if (table != null) foreach (var kv in table) sb.Append(kv.Key).Append(" = ").Append(kv.Value.Replace("\r", "").Replace("\n", "\\n")).Append('\n');
+            File.WriteAllText(Path.Combine(Entry.ModDir, "game-texts.txt"), sb.ToString(), new UTF8Encoding(false));
+            Log.Info("Wrote " + (table != null ? table.Count : 0) + " game texts");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void DumpLabels()
+        {
+            // Every label text loaded in this scene (active or not) that is not in the game's text table.
+            var known = new HashSet<string>();
+            if (GameText.Table != null) foreach (string v in GameText.Table.Values) known.Add(TextUtil.CleanRaw(v));
+            var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(typeof(UILabel)))
+            {
+                var l = o as UILabel;
+                if (l == null) continue;
+                string t = TextUtil.CleanRaw(l.text);
+                if (t.Length == 0 || known.Contains(t)) continue;
+                found[t] = l.name;
+            }
+            var sb = new StringBuilder();
+            foreach (var kv in found) sb.Append(kv.Key).Append("\t").Append(kv.Value).Append('\n');
+            File.WriteAllText(Path.Combine(Entry.ModDir, "labels-" + Application.loadedLevelName + ".txt"), sb.ToString(), new UTF8Encoding(false));
+            Log.Info("Wrote " + found.Count + " labels of scene " + Application.loadedLevelName);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ListAchievements()
+        {
+            // Read only: the game's achievements and whether Steam has them unlocked.
+            foreach (Achievement a in CStatsManager.Achievements)
+            {
+                bool had = AurochDigital.StatsAndAchievements.instance != null && AurochDigital.StatsAndAchievements.instance.DidGetAchievement(a.ID);
+                Log.Info("achievement " + a.ID + " = " + G.Text(a.Name) + (had ? " (unlocked)" : string.Empty) + ": " + Patches.Achievements.Unlocked(a.ID));
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ListKeyBindings()
+        {
+            // Read only: the game's own key bindings on buttons (they would act on keys besides the mod).
+            foreach (UIButtonKeyBinding b in Resources.FindObjectsOfTypeAll(typeof(UIButtonKeyBinding)))
+            {
+                Log.Info("keybinding " + b.gameObject.name + " = " + b.keyCode + (b.enabled ? string.Empty : " (off)") + " in " + (b.transform.root != null ? b.transform.root.name : "?"));
+            }
+            foreach (UIButtonKeys k in Resources.FindObjectsOfTypeAll(typeof(UIButtonKeys)))
+            {
+                Log.Info("buttonkeys " + k.gameObject.name + " in " + (k.transform.root != null ? k.transform.root.name : "?"));
+            }
+            Log.Info("keybindings: done");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ListSteamAchievements()
+        {
+            // Read only: Steam's own list (id, name, description in Steam's language).
+            for (uint i = 0; i < Steamworks.SteamUserStats.GetNumAchievements(); i++)
+            {
+                string sid = Steamworks.SteamUserStats.GetAchievementName(i);
+                Log.Info("steam " + sid + " | " + Steamworks.SteamUserStats.GetAchievementDisplayAttribute(sid, "name") + " | " + Steamworks.SteamUserStats.GetAchievementDisplayAttribute(sid, "desc"));
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowAchievementProgress(string id)
+        {
+            // Shows Steam's progress pop-up for an achievement (changes nothing): Steam then reports it, which checks
+            // that the mod hears Steam's reports and says them.
+            Log.Info("IndicateAchievementProgress " + id + ": " + Steamworks.SteamUserStats.IndicateAchievementProgress(id, 1, 100));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void DumpCards()
         {
             var sb = new StringBuilder();
@@ -267,22 +633,28 @@ namespace CWAccess
                 return;
             }
             CGame g = G.Game;
-            StatsCardBase card = CStatsManager.AllHouseCards.Find(c => c.Identifier == id || c.Name == id);
+            // The exact id or name first; any case only when nothing matches exactly.
+            StatsCardBase card = CStatsManager.AllHouseCards.Find(c => c.Identifier == id || c.Name == id)
+                                 ?? CStatsManager.AllHouseCards.Find(c => Is(c.Identifier, id) || Is(c.Name, id));
             if (card == null)
             {
-                Log.Warn("card: no card " + id);
+                Log.Warn("card: no card " + id + " (dumpcards lists them)");
                 return;
             }
             // The current face-down card goes back into the deck under the forced one.
             g.mlCurrentDeck.Remove(card);
             g.mlCurrentDeck.Insert(0, card);
             g.GameState = EGameState.GS_SetCard;
-            Log.Info("Card on top: " + id);
+            Log.Info("Card on top: " + card.Identifier);
         }
 
         private static void Give(string name)
         {
-            if (!G.InGame) return;
+            if (!G.InGame)
+            {
+                Log.Warn("give: no game in progress");
+                return;
+            }
             StatsEquipmentBase e = CStatsManager.GetAllEquipment.Find(x => x.Name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0
                                                                           || G.Text(x.Name).IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0);
             if (e == null)
