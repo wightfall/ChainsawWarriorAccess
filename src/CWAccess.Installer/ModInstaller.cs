@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -13,6 +14,28 @@ using Mono.Cecil.Cil;
 
 namespace CWAccess.Installer
 {
+    /// <summary>Where the game stands with the mod's loader, the call the setup adds to the game.</summary>
+    public enum LoaderState
+    {
+        /// <summary>The mod is not installed and the game does not call it.</summary>
+        Off,
+
+        /// <summary>The game calls the loader, and the loader is in place.</summary>
+        Ready,
+
+        /// <summary>
+        /// The mod is installed, but the game no longer calls its loader: a Steam update or "Verify integrity of game
+        /// files" put back the game's own Assembly-CSharp.dll.
+        /// </summary>
+        Gone,
+
+        /// <summary>The game calls the loader, but CWAccess.Boot.dll is missing from the game's Managed folder.</summary>
+        BootMissing,
+
+        /// <summary>The game's Assembly-CSharp.dll could not be read.</summary>
+        Unreadable,
+    }
+
     /// <summary>
     /// Installs, updates and removes the mod in a Chainsaw Warrior folder.
     ///
@@ -32,6 +55,8 @@ namespace CWAccess.Installer
 
         /// <summary>Files of the player that an update must not replace.</summary>
         private static readonly HashSet<string> Keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CWAccess.ini", "strings.txt" };
+
+        private static readonly Regex Placeholder = new Regex(@"\{\d+\}");
 
         public ModInstaller(string gameDir)
         {
@@ -79,14 +104,52 @@ namespace CWAccess.Installer
             }
         }
 
+        /// <summary>
+        /// True when the game calls the mod's loader. For showing: a game file that cannot be read counts as false, and
+        /// the work that changes files checks again strictly and stops instead of guessing.
+        /// </summary>
         public bool IsPatched
         {
             get
             {
-                if (!File.Exists(AssemblyPath)) return false;
-                return Patcher.IsPatched(AssemblyPath, ManagedDir);
+                try
+                {
+                    return HookPresent();
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
             }
         }
+
+        /// <summary>True when the game's file holds the call to the loader; throws when the file cannot be read.</summary>
+        private bool HookPresent()
+        {
+            return File.Exists(AssemblyPath) && Patcher.IsPatched(AssemblyPath, ManagedDir);
+        }
+
+        /// <summary>
+        /// Whether the game starts the mod. A Steam update removes the loader's call without anything in the game
+        /// noticing (that call is the only way the mod's code runs), so the setup looks. Never throws.
+        /// </summary>
+        public LoaderState CheckLoader()
+        {
+            bool hook;
+            try
+            {
+                hook = HookPresent();
+            }
+            catch (Exception)
+            {
+                return LoaderState.Unreadable;
+            }
+            if (hook) return File.Exists(Path.Combine(ManagedDir, BootDll)) ? LoaderState.Ready : LoaderState.BootMissing;
+            return InstalledVersion != null ? LoaderState.Gone : LoaderState.Off;
+        }
+
+        /// <summary>Something of the mod is in the game: its folder, its loader, the call to it or the kept original.</summary>
+        public bool HasModFiles => Directory.Exists(ModDir) || File.Exists(Path.Combine(ManagedDir, BootDll)) || File.Exists(BackupPath) || IsPatched;
 
         public static bool GameRunning()
         {
@@ -99,10 +162,10 @@ namespace CWAccess.Installer
         /// </summary>
         public int Install(Stream package, Action<string> report)
         {
-            report = report ?? (s => { });
             Directory.CreateDirectory(ModDir);
-            int files = 0;
             string running = RunningProgram;
+            string root = Path.GetFullPath(ModDir) + Path.DirectorySeparatorChar;
+            var plan = new List<KeyValuePair<ZipArchiveEntry, string>>();
             using (var zip = new ZipArchive(package, ZipArchiveMode.Read))
             {
                 foreach (ZipArchiveEntry e in zip.Entries)
@@ -112,35 +175,115 @@ namespace CWAccess.Installer
                     string rel = name.Substring(ModFolder.Length + 1);
                     string dest = Path.GetFullPath(Path.Combine(ModDir, rel.Replace('/', Path.DirectorySeparatorChar)));
                     // Never write outside the mod folder.
-                    if (!dest.StartsWith(Path.GetFullPath(ModDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
                     if (Keep.Contains(Path.GetFileName(dest)) && File.Exists(dest)) continue;
-                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                    if (!runningMoved && string.Equals(dest, running, StringComparison.OrdinalIgnoreCase)) MoveAside(dest);
-                    e.ExtractToFile(dest, true);
-                    files++;
+                    plan.Add(new KeyValuePair<ZipArchiveEntry, string>(e, dest));
+                }
+                // The running setup is renamed out of the way below; any other file held open stops the update here.
+                CheckNotInUse(plan.Select(p => p.Value).Where(d => !string.Equals(d, running, StringComparison.OrdinalIgnoreCase)));
+                foreach (KeyValuePair<ZipArchiveEntry, string> p in plan)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(p.Value));
+                    if (!runningMoved && string.Equals(p.Value, running, StringComparison.OrdinalIgnoreCase)) MoveAside(p.Value);
+                    p.Key.ExtractToFile(p.Value, true);
                 }
             }
-            report(string.Format(SetupText.T("ev_files", "Copied {0} files to {1}."), files, ModDir));
+            Tell(report, () => SetupText.F("ev_files", "Copied {0} files to {1}.", plan.Count, ModDir));
             SetUpLoader(report);
-            return files;
+            return plan.Count;
         }
 
-        /// <summary>Copies CWAccess.Boot into the game and adds its call to the game's code (once).</summary>
+        /// <summary>
+        /// Copies CWAccess.Boot into the game and adds its call to the game's code (once). Also what sets the mod up
+        /// again after a Steam update: the game's new file becomes the kept original.
+        /// </summary>
         public void SetUpLoader(Action<string> report)
         {
-            report = report ?? (s => { });
+            // Everything is checked before anything is changed, so a set-up that cannot work leaves the game as it was.
             string boot = Path.Combine(ModDir, BootDll);
-            if (!File.Exists(boot)) throw new FileNotFoundException(BootDll + " is missing from " + ModDir);
+            if (!File.Exists(boot)) throw Missing(BootDll, ModDir);
+            if (!File.Exists(AssemblyPath)) throw Missing(Path.GetFileName(AssemblyPath), ManagedDir);
+            bool hooked = HookPresent();
             File.Copy(boot, Path.Combine(ManagedDir, BootDll), true);
-            if (IsPatched)
+            if (hooked)
             {
-                report(SetupText.T("ev_already_patched", "The game was already set up for the mod."));
+                Tell(report, () => SetupText.T("ev_already_patched", "The game was already set up for the mod."));
                 return;
             }
             // The file on disk is the game's own: keep it (again, in case Steam updated the game).
-            File.Copy(AssemblyPath, BackupPath, true);
-            Patcher.Patch(AssemblyPath, ManagedDir);
-            report(SetupText.T("ev_patched", "Added the mod's loader to the game. The original file is kept as Assembly-CSharp.dll.cwaccess-original."));
+            Patcher.Patch(AssemblyPath, ManagedDir, BackupPath);
+            Tell(report, () => SetupText.T("ev_patched", "Added the mod's loader to the game. The original file is kept as Assembly-CSharp.dll.cwaccess-original."));
+        }
+
+        private static FileNotFoundException Missing(string file, string folder)
+        {
+            return new FileNotFoundException(SetupText.F("err_missing_file", "{0} is missing from {1}.", file, folder), Path.Combine(folder, file));
+        }
+
+        /// <summary>
+        /// Stops before anything is changed when a file to be replaced is held open by another program: the update
+        /// would otherwise stop halfway, leaving old and new files of the mod together.
+        /// </summary>
+        private void CheckNotInUse(IEnumerable<string> files)
+        {
+            foreach (string f in files)
+            {
+                if (InUse(f)) throw new IOException(SetupText.F("err_in_use", "{0} is in use by another program. Close Chainsaw Warrior and any program using that file, then try again.", Shown(f)));
+            }
+        }
+
+        /// <summary>True when another program holds the file open, so it cannot be replaced now.</summary>
+        private static bool InUse(string path)
+        {
+            for (int i = 0; File.Exists(path); i++)
+            {
+                try
+                {
+                    using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false;
+                }
+                catch (IOException)
+                {
+                    // A virus scanner holds a new file for a moment; a program that runs holds it until it ends.
+                    if (i == 3) return true;
+                    Thread.Sleep(250);
+                }
+            }
+            return false;
+        }
+
+        /// <summary>A file of the game folder as the player knows it (CWAccess\CWAccess.dll).</summary>
+        private string Shown(string path)
+        {
+            string root = Path.GetFullPath(GameDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path.Substring(root.Length) : path;
+        }
+
+        /// <summary>
+        /// Reports a line of the work. Neither making the text nor showing it may stop the work halfway (a translation
+        /// with a stray brace once stopped an install after the files and before the loader): SetupText.F shows the
+        /// English line for a translation it cannot fill in, and anything else that goes wrong is only logged.
+        /// </summary>
+        private static void Tell(Action<string> report, Func<string> text)
+        {
+            if (report == null) return;
+            string line;
+            try
+            {
+                line = text();
+            }
+            catch (Exception e)
+            {
+                SetupLog.Write("A setup text could not be made: " + e.Message);
+                return;
+            }
+            try
+            {
+                report(line);
+            }
+            catch (Exception e)
+            {
+                SetupLog.Write("Could not show \"" + line + "\": " + e.Message);
+            }
         }
 
         /// <summary>Copies a setup program into the mod folder as the updater (the running one is renamed first).</summary>
@@ -205,43 +348,59 @@ namespace CWAccess.Installer
             }
         }
 
-        /// <summary>Puts the game's original file back and removes the mod (its settings too when keepSettings is false).</summary>
+        /// <summary>
+        /// Puts the game's original file back and removes the mod (its settings too when keepSettings is false). A file
+        /// that cannot be deleted (in use, or this very program) is left behind and named.
+        /// </summary>
         public void Uninstall(bool keepSettings, Action<string> report)
         {
-            report = report ?? (s => { });
-            if (IsPatched)
+            // Strict: when the game's file cannot be read, nothing is removed (the kept original may be needed).
+            if (HookPresent())
             {
                 if (!File.Exists(BackupPath)) throw new FileNotFoundException(SetupText.T("err_no_backup", "The backup of Assembly-CSharp.dll is missing. Use Steam's Verify integrity of game files instead."));
                 File.Copy(BackupPath, AssemblyPath, true);
-                report(SetupText.T("ev_restored", "Restored the game's original Assembly-CSharp.dll."));
+                Tell(report, () => SetupText.T("ev_restored", "Restored the game's original Assembly-CSharp.dll."));
             }
             if (File.Exists(BackupPath)) File.Delete(BackupPath);
             string boot = Path.Combine(ManagedDir, BootDll);
             if (File.Exists(boot)) File.Delete(boot);
+            var left = new List<string>();
             if (Directory.Exists(ModDir))
             {
                 string running = RunningProgram;
                 foreach (string f in Directory.GetFiles(ModDir, "*", SearchOption.AllDirectories))
                 {
-                    string name = Path.GetFileName(f);
-                    if (keepSettings && Keep.Contains(name)) continue;
-                    if (string.Equals(f, running, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (keepSettings && Keep.Contains(Path.GetFileName(f))) continue;
+                    if (string.Equals(f, running, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // This program: Windows deletes no running program.
+                        left.Add(f);
+                        continue;
+                    }
                     try
                     {
                         File.Delete(f);
                     }
-                    catch (IOException)
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                     {
-                        // In use (the speech helper of a running game); left behind.
+                        // In use (the speech helper of a running game) or read-only.
+                        left.Add(f);
                     }
                 }
-                foreach (string d in Directory.GetDirectories(ModDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
+                foreach (string d in Directory.GetDirectories(ModDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Concat(new[] { ModDir }))
                 {
-                    if (Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
+                    try
+                    {
+                        if (Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        // Open in Explorer, say: an empty folder stays.
+                    }
                 }
-                if (Directory.GetFileSystemEntries(ModDir).Length == 0) Directory.Delete(ModDir);
             }
-            report(SetupText.T("ev_uninstalled", "The mod was removed from the game."));
+            foreach (string f in left) Tell(report, () => SetupText.F("ev_left_behind", "{0} is in use and was left in place; delete it later.", Shown(f)));
+            Tell(report, () => SetupText.T("ev_uninstalled", "The mod was removed from the game."));
         }
 
         /// <summary>Writes "Language = code" into the mod's settings file (created when missing).</summary>
@@ -270,7 +429,104 @@ namespace CWAccess.Installer
             return null;
         }
 
+        /// <summary>
+        /// A language code as the mod's language files are named (th, pt-BR, auto): letters, digits, - and _. Anything
+        /// else from the command line could write other settings into CWAccess.ini.
+        /// </summary>
+        public static bool IsLanguageCode(string code)
+        {
+            return code != null && Regex.IsMatch(code, @"^[A-Za-z0-9_-]{1,32}\z");
+        }
+
+        /// <summary>
+        /// The lines of the [setup] section of a language file in the game folder that the setup cannot use, each with
+        /// the reason, for the setup log: the window shows those lines in English, and a translator wants to know why.
+        /// The English texts come from Languages\template.txt when it is there.
+        /// </summary>
+        public List<string> UnusableSetupTexts(string code)
+        {
+            var result = new List<string>();
+            if (!IsLanguageCode(code)) return result;
+            string dir = Path.Combine(ModDir, "Languages");
+            string path = Path.Combine(dir, code + ".txt");
+            if (!File.Exists(path)) return result;
+            try
+            {
+                Dictionary<string, string> lines = SetupSection(path);
+                string template = Path.Combine(dir, "template.txt");
+                Dictionary<string, string> english = File.Exists(template) ? SetupSection(template) : new Dictionary<string, string>();
+                foreach (KeyValuePair<string, string> kv in lines)
+                {
+                    if (kv.Value.Length == 0) continue;
+                    english.TryGetValue(kv.Key, out string en);
+                    if (en != null && !SamePlaceholders(en, kv.Value)) result.Add(kv.Key + ": its {0} {1} placeholders differ from English");
+                    else if (Placeholder.IsMatch(en ?? kv.Value) && !FillsIn(kv.Value)) result.Add(kv.Key + ": a { or } that is not part of a placeholder");
+                }
+            }
+            catch (Exception e)
+            {
+                result.Add(code + ".txt could not be checked: " + e.Message);
+            }
+            return result;
+        }
+
+        private static Dictionary<string, string> SetupSection(string path)
+        {
+            LanguageFile f = LanguageFile.Parse(File.ReadAllText(path, Encoding.UTF8));
+            return f.Sections.TryGetValue("setup", out Dictionary<string, string> s) ? s : new Dictionary<string, string>();
+        }
+
+        private static bool SamePlaceholders(string english, string translated)
+        {
+            try
+            {
+                return LanguageFile.PlaceholdersMatch(english, translated);
+            }
+            catch (Exception)
+            {
+                // A placeholder number too big to read ({99999999999}).
+                return false;
+            }
+        }
+
+        private static bool FillsIn(string text)
+        {
+            try
+            {
+                string.Format(text, new object[32]);
+                return true;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
+
         // ------------------------------------------------------------------ finding the game
+
+        /// <summary>
+        /// The game folder to work on. A folder given on the command line is used only when it is a game folder: a typing
+        /// mistake must never send the setup to another copy of the game (quiet mode patches without asking). Without one:
+        /// this program's folder, the one above it, then Steam's libraries (find stands in for FindGame in tests).
+        /// </summary>
+        public static string ResolveGameFolder(string given, string setupPath, Func<IEnumerable<string>, string> find = null)
+        {
+            if (given != null)
+            {
+                try
+                {
+                    string full = Path.GetFullPath(given);
+                    return IsGameFolder(full) ? full : null;
+                }
+                catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException || e is SecurityException)
+                {
+                    return null;
+                }
+            }
+            string exeDir = Path.GetDirectoryName(setupPath);
+            var near = new[] { exeDir, string.IsNullOrEmpty(exeDir) ? null : Path.GetDirectoryName(exeDir) };
+            return find != null ? find(near) : FindGame(near);
+        }
 
         public static string FindGame(IEnumerable<string> extra = null)
         {
@@ -367,37 +623,71 @@ namespace CWAccess.Installer
             return new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Immediate, InMemory = true };
         }
 
-        private static MethodDefinition HookTarget(ModuleDefinition module)
+        /// <summary>CUIManager.Initialise, where the call goes; null in a game version without it.</summary>
+        private static MethodDefinition FindHookTarget(ModuleDefinition module)
         {
-            TypeDefinition ui = module.GetType("CUIManager") ?? throw new InvalidOperationException("CUIManager not found: unknown game version.");
-            return ui.Methods.FirstOrDefault(m => m.Name == "Initialise" && m.IsStatic && m.Parameters.Count == 1)
-                   ?? throw new InvalidOperationException("CUIManager.Initialise not found: unknown game version.");
+            TypeDefinition ui = module.GetType("CUIManager");
+            return ui?.Methods.FirstOrDefault(m => m.Name == "Initialise" && m.IsStatic && m.Parameters.Count == 1 && m.HasBody);
         }
 
+        /// <summary>The loader's entry: exactly public static void Start(), which the game calls.</summary>
+        private static MethodDefinition StartMethod(ModuleDefinition boot)
+        {
+            TypeDefinition loader = boot.GetType("CWAccess.Boot.Loader") ?? throw new InvalidOperationException("CWAccess.Boot.Loader not found in " + ModInstaller.BootDll + ".");
+            return loader.Methods.FirstOrDefault(m => m.Name == "Start" && m.IsStatic && m.IsPublic && !m.HasParameters)
+                   ?? throw new InvalidOperationException("CWAccess.Boot.Loader.Start() not found in " + ModInstaller.BootDll + ".");
+        }
+
+        /// <summary>
+        /// True when the call is there. A game version without CUIManager.Initialise cannot hold it (the call is only ever
+        /// added there): false. Throws when the file cannot be read.
+        /// </summary>
         public static bool IsPatched(string assembly, string managed)
         {
             using (ModuleDefinition module = ModuleDefinition.ReadModule(assembly, Reader(managed)))
             {
-                MethodDefinition m = HookTarget(module);
-                return m.Body.Instructions.Take(3).Any(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r && r.DeclaringType.FullName == "CWAccess.Boot.Loader");
+                MethodDefinition m = FindHookTarget(module);
+                return m != null && m.Body.Instructions.Take(3).Any(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r && r.DeclaringType.FullName == "CWAccess.Boot.Loader");
             }
         }
 
         public static void Patch(string assembly, string managed)
         {
+            Patch(assembly, managed, null);
+        }
+
+        /// <summary>
+        /// Adds the call. The patched file is made first; only then is the file on disk copied to backup (when given)
+        /// and replaced, so a game version the setup does not know is left as it was, with no backup made of it.
+        /// </summary>
+        public static void Patch(string assembly, string managed, string backup)
+        {
             string temp = assembly + ".cwaccess-new";
-            using (ModuleDefinition module = ModuleDefinition.ReadModule(assembly, Reader(managed)))
-            using (ModuleDefinition boot = ModuleDefinition.ReadModule(Path.Combine(managed, ModInstaller.BootDll), Reader(managed)))
+            try
             {
-                MethodDefinition start = boot.GetType("CWAccess.Boot.Loader").Methods.First(m => m.Name == "Start");
-                MethodReference call = module.ImportReference(start);
-                MethodDefinition hook = HookTarget(module);
-                ILProcessor il = hook.Body.GetILProcessor();
-                il.InsertBefore(hook.Body.Instructions[0], il.Create(OpCodes.Call, call));
-                module.Write(temp);
+                using (ModuleDefinition module = ModuleDefinition.ReadModule(assembly, Reader(managed)))
+                using (ModuleDefinition boot = ModuleDefinition.ReadModule(Path.Combine(managed, ModInstaller.BootDll), Reader(managed)))
+                {
+                    MethodDefinition hook = FindHookTarget(module) ?? throw new InvalidOperationException("CUIManager.Initialise not found: unknown game version.");
+                    MethodReference call = module.ImportReference(StartMethod(boot));
+                    ILProcessor il = hook.Body.GetILProcessor();
+                    il.InsertBefore(hook.Body.Instructions[0], il.Create(OpCodes.Call, call));
+                    module.Write(temp);
+                }
+                if (backup != null) File.Copy(assembly, backup, true);
+                File.Copy(temp, assembly, true);
             }
-            File.Copy(temp, assembly, true);
-            File.Delete(temp);
+            finally
+            {
+                try
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+                catch (Exception)
+                {
+                    // Overwritten by the next patch.
+                }
+            }
         }
     }
 }
