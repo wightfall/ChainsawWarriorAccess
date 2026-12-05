@@ -136,6 +136,25 @@ mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escap
 | Shift+E | Open the game's equipment card screen |
 | L | Game log: everything that happened, newest last |
 
+### Setup window
+
+`CWAccess-Setup.exe` is a standard Windows window. The focus starts in the **Events** box. Each new event is read out
+as it happens (on Windows 10 version 1709 or later), and your place in the box stays where you left it, so you can
+read the events again with the arrow keys at your own pace.
+
+| Key | Action |
+|-----|--------|
+| Tab / Shift+Tab | Setup language, the two check boxes, Events, then the buttons row by row |
+| Up / Down in Setup language | Hear the languages; **Enter** (or leaving the box) switches the setup to the chosen one |
+| Alt+L / Alt+E | Go to the Setup language box / the Events box |
+| Alt+M / Alt+S | Tick or untick **Use the setup language for the mod in the game** / **Start Chainsaw Warrior after installing** (both act when you install or update) |
+| Alt+I, C, F, G, U, R, O | Install or update, Check for updates, Choose game folder, Start the game now, Uninstall, Read me, Close |
+| Escape | Close. During an install it first asks whether to stop the download, and while the files are written it waits a few seconds |
+| In the update question: Alt+W, Enter, Escape | What's new (the notes, focused first), Yes, No |
+
+In Thai the letters are Thai: ภ, ม, ร, เ for the boxes; ต, ห, ล, ก, ถ, อ, ป for the buttons; ม, ใ, ไ in the update
+question.
+
 ## What is spoken automatically
 
 - Every message of the game's message box (encounters, rolls needed, results, tutorials).
@@ -326,7 +345,9 @@ translations of the mod, the setup and the game's texts, their groups, the templ
 translated language), the translation of the game's texts, settings and the F2 panel, sound cues, the F1 keys of each
 kind of screen, moving through lists (groups, positions, letters), what the board and the status say, achievements,
 the speech queue, the debug commands' checking of their arguments, the mod's own tools (log, reflection, texts), the
-installer on a copy of the game's DLL (install, update, uninstall), that every version number is the same, and that
+installer on a copy of the game's DLL (install, update, uninstall, quiet mode, the loader, setting the mod up again
+after a Steam update, broken translations), the setup window (names, descriptions, Tab order, the language box, the
+events box and access keys in every language), that every version number is the same, and that
 the private fields and methods the mod reaches by name, the methods it patches, the loader's hook and the screens it
 knows exist in the game's `Assembly-CSharp.dll`.
 

@@ -34,7 +34,15 @@ namespace CWAccess.Installer
 
         public static string T(string key, string english)
         {
-            return table.TryGetValue(key, out string t) && t.Length > 0 && LanguageFile.PlaceholdersMatch(english, t) ? t : english;
+            try
+            {
+                return table.TryGetValue(key, out string t) && t.Length > 0 && LanguageFile.PlaceholdersMatch(english, t) ? t : english;
+            }
+            catch (Exception)
+            {
+                // A line that cannot be checked never stops the setup: the English line instead.
+                return english;
+            }
         }
 
         public static string F(string key, string english, params object[] args)
@@ -43,10 +51,17 @@ namespace CWAccess.Installer
             {
                 return string.Format(T(key, english), args);
             }
-            catch (FormatException)
+            catch (Exception)
             {
-                // A translation with a stray brace: the English line instead.
-                return string.Format(english, args);
+                // A translation with a stray brace: the English line instead, as it is when even that cannot be filled in.
+                try
+                {
+                    return string.Format(english, args);
+                }
+                catch (Exception)
+                {
+                    return english;
+                }
             }
         }
 
@@ -63,7 +78,7 @@ namespace CWAccess.Installer
         /// <summary>Switches language; false when there is no file for it (then nothing changes).</summary>
         public static bool Use(string gameDir, string code)
         {
-            if (string.IsNullOrEmpty(code) || code == "en")
+            if (string.IsNullOrEmpty(code) || string.Equals(code, "en", StringComparison.OrdinalIgnoreCase))
             {
                 table = new Dictionary<string, string>();
                 Current = "en";
@@ -71,7 +86,16 @@ namespace CWAccess.Installer
             }
             string text = ReadFile(gameDir, code);
             if (text == null) return false;
-            LanguageFile f = LanguageFile.Parse(text);
+            LanguageFile f;
+            try
+            {
+                f = LanguageFile.Parse(text);
+            }
+            catch (Exception)
+            {
+                // Not a language file after all: nothing changes.
+                return false;
+            }
             table = f.Sections.TryGetValue("setup", out Dictionary<string, string> s) ? s : new Dictionary<string, string>();
             Current = code;
             return true;
@@ -90,8 +114,15 @@ namespace CWAccess.Installer
                     foreach (string path in Directory.GetFiles(dir, "*.txt"))
                     {
                         string code = Path.GetFileNameWithoutExtension(path);
-                        if (code == "template" || code == "en") continue;
-                        found[code] = Name(File.ReadAllText(path, Encoding.UTF8), code);
+                        if (string.Equals(code, "template", StringComparison.OrdinalIgnoreCase) || string.Equals(code, "en", StringComparison.OrdinalIgnoreCase)) continue;
+                        try
+                        {
+                            found[code] = Name(File.ReadAllText(path, Encoding.UTF8), code);
+                        }
+                        catch (Exception)
+                        {
+                            // A file being saved, locked or unreadable: the window still opens, without that language.
+                        }
                     }
                 }
             }
@@ -111,7 +142,14 @@ namespace CWAccess.Installer
             if (gameDir != null)
             {
                 string path = Path.Combine(gameDir, ModInstaller.ModFolder, "Languages", code + ".txt");
-                if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
+                try
+                {
+                    if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
+                }
+                catch (Exception)
+                {
+                    // Locked, unreadable or not a file name: the built-in copy, if there is one.
+                }
             }
             return PayloadFiles().TryGetValue(code, out string t) ? t : null;
         }
