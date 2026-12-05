@@ -171,7 +171,10 @@ namespace CWAccess.Tests
             Assert.False(Installer.HasModFiles);
         }
 
-        /// <summary>When Windows refuses to write the game's file, quiet mode says 5 (run it as administrator); the game is as it was.</summary>
+        /// <summary>
+        /// When Windows refuses to write the game's file, quiet mode says 5 (run it as administrator) and the game is as it
+        /// was; once the file can be written, running the setup again finishes the install.
+        /// </summary>
         [Fact]
         public void WhenWindowsRefusesToWriteQuietModeSaysFive()
         {
@@ -182,6 +185,13 @@ namespace CWAccess.Tests
                 Assert.Equal(ExitCode.AccessDenied, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
                 Assert.Equal(game.Original, File.ReadAllBytes(inst.AssemblyPath));
                 Assert.False(inst.IsPatched);
+                File.SetAttributes(inst.AssemblyPath, FileAttributes.Normal);
+                Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+                Assert.True(inst.IsPatched);
+                Assert.Equal(game.Original, File.ReadAllBytes(inst.BackupPath));
+                inst.Uninstall(keepSettings: false, report: null);
+                Assert.Equal(game.Original, File.ReadAllBytes(inst.AssemblyPath));
+                Assert.False(File.Exists(inst.BackupPath));
             }
             finally
             {

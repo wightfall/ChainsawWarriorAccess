@@ -674,7 +674,14 @@ namespace CWAccess.Installer
                     il.InsertBefore(hook.Body.Instructions[0], il.Create(OpCodes.Call, call));
                     module.Write(temp);
                 }
-                if (backup != null) File.Copy(assembly, backup, true);
+                if (backup != null)
+                {
+                    // A copy keeps the file's attributes: the backup of a read-only original would stop the next patch
+                    // (after the original was made writable) and the uninstall.
+                    Writable(backup);
+                    File.Copy(assembly, backup, true);
+                    Writable(backup);
+                }
                 File.Copy(temp, assembly, true);
             }
             finally
@@ -688,6 +695,11 @@ namespace CWAccess.Installer
                     // Overwritten by the next patch.
                 }
             }
+        }
+
+        private static void Writable(string path)
+        {
+            if (File.Exists(path)) File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
         }
     }
 }
