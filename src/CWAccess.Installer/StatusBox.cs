@@ -113,9 +113,10 @@ namespace CWAccess.Installer
             {
                 unavailable = true;
             }
-            catch (COMException)
+            catch (Exception e) when (e is COMException || e is InvalidCastException || e is MarshalDirectiveException || e is InvalidComObjectException)
             {
-                // The screen reader went away meanwhile; the line is still in the box.
+                // The screen reader went away meanwhile, or Windows refused the call: the line is still in the box,
+                // and the setup goes on.
             }
         }
 
