@@ -29,7 +29,7 @@ namespace CWAccess.Nav
         {
             for (int i = 0; i < items.Count; i++)
             {
-                if (items[i].Activate != null && (items[i].Go == null || UIScan.IsEnabled(items[i].Go))) return i;
+                if (items[i].Activate != null && (!UnityObj.Alive(items[i].Go) || UIScan.IsEnabled(items[i].Go))) return i;
             }
             return 0;
         }

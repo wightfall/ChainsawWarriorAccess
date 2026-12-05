@@ -11,17 +11,6 @@ using Xunit;
 
 namespace CWAccess.Tests
 {
-    /// <summary>The game's text table is a private static field; the tests give it a few texts of their own.</summary>
-    internal static class FakeGameTable
-    {
-        private static readonly FieldInfo Field = typeof(CLocalisationManager).GetField("mpCurrentLanguage", BindingFlags.Static | BindingFlags.NonPublic);
-
-        public static void Set(Dictionary<string, string> table)
-        {
-            Field.SetValue(null, table);
-        }
-    }
-
     [Collection("game table")]
     public class GameTextTests : IDisposable
     {

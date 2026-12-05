@@ -75,6 +75,14 @@ namespace CWAccess.Game
             }
         }
 
+        /// <summary>Tests: no translation and no texts collected.</summary>
+        internal static void ResetForTests()
+        {
+            Use(null, "en");
+            screenTexts.Clear();
+            templateTexts = -1;
+        }
+
         /// <summary>Takes the translations of a parsed file (also used by the tests).</summary>
         public static void Load(LanguageFile f)
         {

@@ -26,6 +26,8 @@ namespace CWAccess
             {
                 Heading("set_group_speech"),
                 LanguageItem(),
+                Choice("set_speech", Settings.SpeechOutput, () => Speaker.Detect(announce: true), "auto", "helper"),
+                Toggle("set_braille", Settings.Braille),
                 Toggle("set_roles", Settings.SpeakRoles),
                 Toggle("set_position", Settings.AnnouncePosition),
                 Toggle("set_actions", Settings.AnnounceActions),
@@ -34,9 +36,11 @@ namespace CWAccess
                 Toggle("set_equipment", Settings.AnnounceEquipment),
                 Toggle("set_room", Settings.AnnounceRoom),
                 Toggle("set_fullcard", Settings.FullCardOnTurn),
+                Toggle("set_turnhint", Settings.TurnCardHint),
                 Toggle("set_tutorials", Settings.ReadTutorials),
                 Toggle("set_repeat", Settings.RepeatMessageOnReturn),
                 Toggle("set_comic", Settings.DescribeComic),
+                Toggle("set_achprogress", Settings.AnnounceAchievementProgress),
                 Number("set_time", Settings.TimeEveryMinutes, 0, 30, 5, null),
                 Heading("set_group_sound"),
                 Toggle("set_cues", Settings.SoundCues),
@@ -115,6 +119,30 @@ namespace CWAccess
             };
         }
 
+        /// <summary>
+        /// A setting with a few named values (text key_value each): Enter, Space and Left/Right go through them; changed
+        /// runs after a change.
+        /// </summary>
+        private static NavItem Choice(string key, Setting<string> entry, Action changed, params string[] values)
+        {
+            Func<string> valueText = () => Loc.Get(key + "_" + entry.Value);
+            Action<int> change = dir =>
+            {
+                int i = Array.FindIndex(values, v => string.Equals(v, entry.Value, StringComparison.OrdinalIgnoreCase));
+                i = (i < 0 ? 0 : i + dir + values.Length) % values.Length;
+                entry.Value = values[i];
+                Speaker.Say(valueText());
+                if (changed != null) changed();
+            };
+            return new NavItem
+            {
+                Key = key,
+                Text = () => Loc.Role("role_number", Loc.Get(key), valueText()),
+                Adjust = change,
+                Activate = () => change(1),
+            };
+        }
+
         /// <summary>Left/Right or Enter go through English and every language file; the change is immediate.</summary>
         private static NavItem LanguageItem()
         {
@@ -145,10 +173,16 @@ namespace CWAccess
             return Loc.LanguageName;
         }
 
+        /// <summary>Tests: the reset is not armed.</summary>
+        internal static void ResetForTests()
+        {
+            resetArmedUntil = 0f;
+        }
+
         /// <summary>Enter twice within 3 seconds puts every option back to its default.</summary>
         private static void Reset()
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
+            float now = Clock.Now;
             if (now > resetArmedUntil)
             {
                 resetArmedUntil = now + 3f;

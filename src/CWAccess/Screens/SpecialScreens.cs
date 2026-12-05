@@ -185,12 +185,12 @@ namespace CWAccess.Screens
                 playing = now;
                 if (Settings.DescribeComic.Value) Speaker.Queue(Loc.Get("comic_scene_" + CurrentScene));
             }
-            GameObject next = Board.FindChildNamed(root.transform, "Button_NextScene");
-            bool active = next != null && next.activeInHierarchy;
+            GameObject next = UnityObj.FindChild(root, "Button_NextScene");
+            bool active = UnityObj.Shown(next);
             // The button flickers on for a frame before a scene starts; only count it when it stays.
             if (!active) shownSince = -1f;
-            else if (shownSince < 0f) shownSince = Time.realtimeSinceStartup;
-            bool shown = active && Time.realtimeSinceStartup - shownSince > 0.6f;
+            else if (shownSince < 0f) shownSince = Clock.Now;
+            bool shown = active && Clock.Now - shownSince > 0.6f;
             if (shown && !nextWasShown)
             {
                 Navigator.Rebuild();

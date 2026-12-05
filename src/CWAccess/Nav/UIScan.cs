@@ -242,19 +242,16 @@ namespace CWAccess.Nav
             return TextUtil.FromObjectName(go.name);
         }
 
+        /// <summary>", unavailable" after the name of a greyed-out control.</summary>
         public static string Disabled(GameObject go)
         {
-            Collider c = go.collider;
-            UIButton b = go.GetComponent<UIButton>();
-            if ((b != null && !b.isEnabled) || (c != null && !c.enabled)) return ", " + Loc.Get("state_unavailable");
-            return string.Empty;
+            return UnityObj.Greyed(go) ? ", " + Loc.Get("state_unavailable") : string.Empty;
         }
 
+        /// <summary>Shown and takes clicks.</summary>
         public static bool IsEnabled(GameObject go)
         {
-            if (go == null || !go.activeInHierarchy) return false;
-            Collider c = go.collider;
-            return c == null || c.enabled;
+            return UnityObj.Pressable(go);
         }
 
         private static void AdjustSlider(UISlider s, int dir)

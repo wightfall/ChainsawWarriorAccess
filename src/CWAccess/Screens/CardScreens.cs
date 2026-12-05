@@ -492,7 +492,7 @@ namespace CWAccess.Screens
                     Key = "card" + i + c.Identifier,
                     ScreenText = () => G.ScreenText(c.Name),
                     Text = () => Loc.Get("card_pick", CardText.Short(c), n, total) + (Selected == c ? ", " + Loc.Get("state_selected") : string.Empty),
-                    Details = () => CardText.Full(c, c.Escape),
+                    Details = () => CardText.Full(c, CardText.EscapableOnPicker(c)),
                     Activate = () => Choose(c),
                     Toggle = () => Toggle(c, quiet: false),
                 });

@@ -55,7 +55,7 @@ namespace CWAccess.Screens
             }
         }
 
-        public override string Id => "screen:" + name + ":" + (root != null ? root.GetInstanceID() : 0);
+        public override string Id => "screen:" + name + ":" + UnityObj.Id(root);
 
         public override string Title()
         {
@@ -98,8 +98,8 @@ namespace CWAccess.Screens
         {
             foreach (string b in backButtons)
             {
-                GameObject go = Board.FindChildNamed(root.transform, b);
-                if (go != null && go.activeInHierarchy && UIScan.IsEnabled(go)) return go;
+                GameObject go = UnityObj.FindChild(root, b);
+                if (UIScan.IsEnabled(go)) return go;
             }
             return null;
         }

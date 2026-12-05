@@ -20,6 +20,7 @@
     </ProjectReference>
     <ProjectReference Include="..\..\src\CWAccess.Installer\CWAccess.Installer.csproj" />
     <ProjectReference Include="..\..\src\CWAccess.Boot\CWAccess.Boot.csproj" />
+    <ProjectReference Include="..\..\src\CWAccess.SpeechHost\CWAccess.SpeechHost.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />

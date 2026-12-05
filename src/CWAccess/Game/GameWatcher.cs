@@ -45,6 +45,16 @@ namespace CWAccess.Game
             lastActions = 0;
         }
 
+        /// <summary>Tests: no game watched, nothing remembered.</summary>
+        internal static void ResetForTests()
+        {
+            Reset();
+            spare = new Snapshot();
+            nextSlowCheck = 0f;
+            lastState = EGameState.GS_None;
+            creating = false;
+        }
+
         public static void Tick()
         {
             if (!G.InGame)
@@ -76,7 +86,7 @@ namespace CWAccess.Game
             SayTime(last.Time, now.Time);
             spare = last;
             last = now;
-            float t = UnityEngine.Time.realtimeSinceStartup;
+            float t = Clock.Now;
             if (t < nextSlowCheck) return;
             nextSlowCheck = t + SlowCheckEvery;
             if (Settings.AnnounceEquipment.Value) SayEquipmentChanges(game);

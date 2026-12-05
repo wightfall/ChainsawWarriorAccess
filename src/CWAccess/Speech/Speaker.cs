@@ -29,6 +29,7 @@ namespace CWAccess.Speech
         private static Thread worker;
         private static volatile bool forceHost;
         private static volatile bool announceBackend;
+        private static bool chosen;
 
         public const int HistorySize = 100;
 
@@ -75,6 +76,21 @@ namespace CWAccess.Speech
             }
         }
 
+        /// <summary>Tests: nothing said or waiting, no voice change asked for.</summary>
+        internal static void ResetForTests()
+        {
+            History.Clear();
+            lastSpoken = string.Empty;
+            lastSpokenTime = 0f;
+            lock (gate)
+            {
+                queue.Clear();
+                detectRequested = false;
+            }
+            forceHost = false;
+            announceBackend = false;
+        }
+
         /// <summary>Called every frame on the game thread: says which voice is in use after F12.</summary>
         public static void Tick(float now)
         {
@@ -104,7 +120,7 @@ namespace CWAccess.Speech
         {
             text = TextUtil.Clean(text);
             if (string.IsNullOrEmpty(text)) return;
-            float now = UnityEngine.Time.realtimeSinceStartup;
+            float now = Clock.Now;
             // The game sometimes sets the same text twice in one frame; say it once.
             if (!interrupt && text == lastSpoken && now - lastSpokenTime < 0.3f) return;
             lastSpoken = text;
@@ -209,24 +225,33 @@ namespace CWAccess.Speech
             if (b != null) b.Speak(command.Text, command.Cancel);
         }
 
-        /// <summary>NVDA started or closed while playing: switch voices.</summary>
+        /// <summary>The SAPI/JAWS helper speaks even while NVDA runs (the Speech output setting, or the "speech host" command).</summary>
+        private static bool PreferHost => forceHost || Settings.SpeechOutput.Value == "helper";
+
+        /// <summary>NVDA started or closed while playing (or the helper stopped): switch voices.</summary>
         private static void Recheck()
         {
-            if (forceHost) return;
-            bool nvdaUp = nvda.IsAvailable();
             ISpeechBackend b = current;
+            if (PreferHost)
+            {
+                if (b != host) Choose();
+                return;
+            }
+            bool nvdaUp = nvda.IsAvailable();
             if (nvdaUp != (b == nvda)) Choose();
         }
 
         private static void Choose()
         {
             ISpeechBackend next;
-            if (forceHost && host != null && host.IsAvailable()) next = host;
+            if (PreferHost && host != null && host.IsAvailable()) next = host;
             else if (nvda.IsAvailable()) next = nvda;
             else if (host != null && host.IsAvailable()) next = host;
             else next = null;
+            bool changed = !chosen || next != current;
             current = next;
-            Log.Info("Speech backend: " + BackendName);
+            chosen = true;
+            if (changed) Log.Info("Speech backend: " + BackendName);
         }
     }
 }

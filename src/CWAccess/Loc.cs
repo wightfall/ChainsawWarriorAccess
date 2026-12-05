@@ -257,7 +257,7 @@ namespace CWAccess
             ["help_board"] = "Up and Down arrows: move through message, choices, card, status and menus.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment; Shift+E: open the equipment cards screen.\nL: game log.\nI: details of the focused item.\nEscape or Backspace: pause menu.",
             ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape: close the list.",
             ["help_global"] = "F1: say the keys of this screen.\nShift+F1: every key of the mod and the sound cues.\nF2: mod settings.\nF5: say where you are.\nF12: find the screen reader again.\nControl: stop speech.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.",
-            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nEnter: switch a setting on or off; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume or the language.\nI: what a sound cue means.\nEscape: close; changes are saved at once.",
+            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nEnter: switch a setting on or off; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what a sound cue means.\nEscape: close; changes are saved at once.",
 
             // Key list (Shift+F1)
             ["panel_all_keys"] = "All keys and sound cues",
@@ -372,7 +372,7 @@ namespace CWAccess
             ["keys_page_groups"] = "Page Up and Page Down: previous or next group.",
             ["keys_page_items"] = "Page Up and Page Down: {0} items back or forward.",
             ["keys_nothing"] = "No keys to use here yet.",
-            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume or the language.\nI: what the focused sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
+            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what the focused sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
             ["help_panel_keys"] = "Up and Down arrows: move through the keys and the sound cues.\nEnter on a sound cue: play it.\nEscape or Backspace: close the list.",
             ["help_panel_equipment"] = "Up and Down arrows: move through your equipment.\nI: everything printed on the focused card.\nEscape or Backspace: close the list.",
             ["help_panel_log"] = "Up and Down arrows: move through the messages; the newest is last.\nHome and End: first and last message.\nEscape or Backspace: close the list.",
@@ -398,13 +398,19 @@ namespace CWAccess
             ["set_group_other"] = "Other",
             ["set_language"] = "Language",
             ["set_language_auto"] = "automatic, {0}",
+            ["set_speech"] = "Speech output",
+            ["set_speech_auto"] = "automatic: NVDA when it runs, otherwise JAWS or the Windows voice",
+            ["set_speech_helper"] = "JAWS or the Windows voice, even when NVDA runs",
+            ["set_braille"] = "Show speech on a braille display (NVDA)",
             ["set_roles"] = "Say the kind of control (button, slider)",
             ["set_position"] = "Say the position in the list (1 of 10)",
             ["position"] = "{0} of {1}",
             ["set_room"] = "Announce the room of each new card",
             ["set_fullcard"] = "Read the whole card when it is turned over",
+            ["set_turnhint"] = "Say how to turn over a new card",
             ["set_repeat"] = "Repeat the last message when back on the board",
             ["set_comic"] = "Describe the intro comic pictures",
+            ["set_achprogress"] = "Announce achievement progress",
             ["set_cues"] = "Sound cues",
             ["set_cue_volume"] = "Sound cue volume",
             ["set_cue_item"] = "{0} sound volume, {1}",
@@ -606,7 +612,7 @@ namespace CWAccess
         {
             try
             {
-                switch (UnityEngine.Application.systemLanguage)
+                switch (SystemLanguage())
                 {
                     case UnityEngine.SystemLanguage.Thai: return "th";
                     case UnityEngine.SystemLanguage.German: return "de";
@@ -627,6 +633,13 @@ namespace CWAccess
             {
                 return "en";
             }
+        }
+
+        /// <summary>Separate so that choosing the language automatically works outside Unity too (the tests).</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static UnityEngine.SystemLanguage SystemLanguage()
+        {
+            return UnityEngine.Application.systemLanguage;
         }
 
         /// <summary>English and every language file in CWAccess\Languages.</summary>

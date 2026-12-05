@@ -67,7 +67,7 @@ namespace CWAccess.Speech
             {
                 if (interrupt) nvdaController_cancelSpeech();
                 bool ok = nvdaController_speakText(text) == 0;
-                nvdaController_brailleMessage(text);
+                if (Settings.Braille.Value) nvdaController_brailleMessage(text);
                 return ok;
             }
             catch (Exception)

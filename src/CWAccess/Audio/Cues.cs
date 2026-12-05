@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace CWAccess.Audio
@@ -40,6 +41,9 @@ namespace CWAccess.Audio
         private const int Rate = 22050;
         private static readonly Dictionary<Cue, AudioClip> clips = new Dictionary<Cue, AudioClip>();
         private static AudioSource source;
+
+        /// <summary>Tests only: told about every cue that plays, with its volume (0 to 1).</summary>
+        internal static Action<Cue, float> Played;
 
         public static void Init(GameObject host)
         {
@@ -86,15 +90,25 @@ namespace CWAccess.Audio
 
         private static void PlayAt(Cue c, float volume)
         {
-            if (source == null || volume <= 0f || !clips.TryGetValue(c, out AudioClip clip)) return;
+            if (volume <= 0f) return;
+            if (Played != null) Played(c, volume);
+            // A plain reference test: Unity's own "source == null" is an engine call (see UnityObj). The source is on
+            // the mod's object, which is never destroyed while the game runs.
+            if ((object)source == null || !clips.TryGetValue(c, out AudioClip clip)) return;
             try
             {
-                source.PlayOneShot(clip, volume);
+                PlayNative(clip, volume);
             }
             catch (Exception e)
             {
                 Log.Error("Cue " + c + " failed: " + e.Message);
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PlayNative(AudioClip clip, float volume)
+        {
+            source.PlayOneShot(clip, volume);
         }
     }
 
