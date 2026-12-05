@@ -87,7 +87,7 @@ namespace CWAccess.Tests
             Assert.Equal(ExitCode.NoGame, Run(Host(TempGame.Package()), "/s", "/game"));
             Assert.Empty(Directory.GetFileSystemEntries(notGame));
             Assert.False(Installer.HasModFiles);
-            Assert.Contains("Nothing was changed", printed.First());
+            Assert.Equal(new[] { "Not a Chainsaw Warrior folder (it has no CWSteamPC.exe): " + notGame + ". Nothing was changed.", "--game needs the game's folder after it. Nothing was changed." }, printed);
         }
 
         /// <summary>Without --game quiet mode looks next to itself and in the folder above (then Steam's libraries).</summary>
