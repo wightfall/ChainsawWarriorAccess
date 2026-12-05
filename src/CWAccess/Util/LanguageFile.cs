@@ -40,7 +40,8 @@ namespace CWAccess
             f.Sections[section] = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string raw in (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
             {
-                string line = raw.Trim().TrimStart('\uFEFF');
+                // A byte order mark first (text decoded without removing it), then spaces: "\uFEFF # Language: X".
+                string line = raw.TrimStart('\uFEFF').Trim();
                 if (line.Length == 0) continue;
                 if (line.StartsWith("#"))
                 {
@@ -88,7 +89,6 @@ namespace CWAccess
             return sb.ToString();
         }
 
-        /// <summary>A file in the same format, every key with its English text (for translators).</summary>
         /// <summary>
         /// Writes "key = text" lines under "##### Category" headings (search for ##### to jump between them): the
         /// categories in the given order, unknown ones last, each keeping the order of its entries.
@@ -115,6 +115,7 @@ namespace CWAccess
             }
         }
 
+        /// <summary>A file in the same format, every key with its English text (for translators).</summary>
         public static string Template(IEnumerable<KeyValuePair<string, string>> english, string header)
         {
             var sb = new StringBuilder();
