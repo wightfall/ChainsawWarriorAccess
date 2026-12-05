@@ -162,9 +162,40 @@ namespace CWAccess.Tests
         [InlineData("", null, true)]
         [InlineData("{0} {10}", "{10} {0}", true)]
         [InlineData("{0} {1}", "{0} {01}", true)]
+        [InlineData("{0}", "{99999999999}", false)]
+        [InlineData("{0}", "{0} {99999999999}", false)]
+        [InlineData("no braces", "{99999999999}", false)]
+        [InlineData("{99999999999}", "{99999999999}", false)]
+        [InlineData("{0}", "{๐}", false)]
+        [InlineData("{2147483647}", "{2147483647}", true)]
         public void PlaceholdersMustMatch(string english, string translated, bool expected)
         {
             Assert.Equal(expected, LanguageFile.PlaceholdersMatch(english, translated));
+        }
+
+        /// <summary>
+        /// A line with a placeholder number too big to read is said in English; the rest of the language still loads
+        /// (before, reading the number failed and the whole language was lost).
+        /// </summary>
+        [Fact]
+        public void AnUnreadablePlaceholderLosesOnlyItsOwnLine()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                File.WriteAllText(Path.Combine(dir, "Languages", "xx.txt"), "# Language: Test\nstate_on = AN\nstat_wounds = {99999999999} {1}\nedge_top = {๐} oben\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                Assert.Equal("xx", Loc.Code);
+                Assert.Equal("AN", Loc.Get("state_on"));
+                Assert.Equal("Wounds 3 of 10", Loc.Get("stat_wounds", 3, 10));
+                Assert.Equal("Top.", Loc.Get("edge_top"));
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
         }
     }
 
