@@ -85,8 +85,9 @@ namespace CWAccess.Installer
 
     /// <summary>
     /// A UI Automation notification: the screen reader says the text at once, its cursor and the focus stay where they
-    /// are. Windows 10 1709 and later have it. .NET Framework 4.7.2 has no wrapper for it (that came with 4.8), so
-    /// UIAutomationCore is called directly; on older Windows nothing is said.
+    /// are. Windows 10 1709 and later have it. .NET Framework 4.7.2 has no wrapper for it (AccessibleObject's
+    /// RaiseAutomationNotification came with 4.8), so this does what that wrapper does: it raises the notification from
+    /// a provider of its own that stands for the control's window. On older Windows nothing is said.
     /// </summary>
     internal static class ScreenReaderNotification
     {
@@ -102,15 +103,7 @@ namespace CWAccess.Installer
             try
             {
                 if (!UiaClientsAreListening()) return;
-                if (UiaHostProviderFromHwnd(control.Handle, out IntPtr provider) != 0 || provider == IntPtr.Zero) return;
-                try
-                {
-                    UiaRaiseNotificationEvent(provider, NotificationKindOther, NotificationProcessingAll, text, ActivityId);
-                }
-                finally
-                {
-                    Marshal.Release(provider);
-                }
+                UiaRaiseNotificationEvent(new WindowProvider(control.Handle), NotificationKindOther, NotificationProcessingAll, text, ActivityId);
             }
             catch (EntryPointNotFoundException)
             {
@@ -120,15 +113,63 @@ namespace CWAccess.Installer
             {
                 unavailable = true;
             }
+            catch (COMException)
+            {
+                // The screen reader went away meanwhile; the line is still in the box.
+            }
+        }
+
+        /// <summary>UI Automation's description of an element (IRawElementProviderSimple), in its order.</summary>
+        [ComImport, Guid("d6dd68d1-86fd-4332-8666-9abedea2d24c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IRawElementProviderSimple
+        {
+            int ProviderOptions { get; }
+
+            [return: MarshalAs(UnmanagedType.IUnknown)]
+            object GetPatternProvider(int patternId);
+
+            object GetPropertyValue(int propertyId);
+
+            IRawElementProviderSimple HostRawElementProvider { get; }
+        }
+
+        /// <summary>
+        /// The control's window as the source of the notification. Everything about the element (its name, its kind)
+        /// comes from the window itself, as for every other control of the setup.
+        /// </summary>
+        private sealed class WindowProvider : IRawElementProviderSimple
+        {
+            private const int ServerSideProvider = 0x2;
+            private const int UseComThreading = 0x20;
+            private readonly IntPtr hwnd;
+
+            public WindowProvider(IntPtr hwnd)
+            {
+                this.hwnd = hwnd;
+            }
+
+            public int ProviderOptions => ServerSideProvider | UseComThreading;
+
+            public object GetPatternProvider(int patternId)
+            {
+                return null;
+            }
+
+            public object GetPropertyValue(int propertyId)
+            {
+                return null;
+            }
+
+            public IRawElementProviderSimple HostRawElementProvider => UiaHostProviderFromHwnd(hwnd, out IRawElementProviderSimple host) == 0 ? host : null;
         }
 
         [DllImport("UIAutomationCore.dll")]
         private static extern bool UiaClientsAreListening();
 
         [DllImport("UIAutomationCore.dll")]
-        private static extern int UiaHostProviderFromHwnd(IntPtr hwnd, out IntPtr provider);
+        private static extern int UiaHostProviderFromHwnd(IntPtr hwnd, out IRawElementProviderSimple provider);
 
         [DllImport("UIAutomationCore.dll", CharSet = CharSet.Unicode)]
-        private static extern int UiaRaiseNotificationEvent(IntPtr provider, int notificationKind, int notificationProcessing, [MarshalAs(UnmanagedType.BStr)] string displayString, [MarshalAs(UnmanagedType.BStr)] string activityId);
+        private static extern int UiaRaiseNotificationEvent(IRawElementProviderSimple provider, int notificationKind, int notificationProcessing, [MarshalAs(UnmanagedType.BStr)] string displayString, [MarshalAs(UnmanagedType.BStr)] string activityId);
     }
 }
