@@ -38,9 +38,10 @@ namespace CWAccess.Installer
             {
                 return table.TryGetValue(key, out string t) && t.Length > 0 && LanguageFile.PlaceholdersMatch(english, t) ? t : english;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // A line that cannot be checked never stops the setup: the English line instead.
+                LogOnce(key, ex);
                 return english;
             }
         }
@@ -51,9 +52,10 @@ namespace CWAccess.Installer
             {
                 return string.Format(T(key, english), args);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // A translation with a stray brace: the English line instead, as it is when even that cannot be filled in.
+                LogOnce(key, ex);
                 try
                 {
                     return string.Format(english, args);
@@ -119,9 +121,10 @@ namespace CWAccess.Installer
                         {
                             found[code] = Name(File.ReadAllText(path, Encoding.UTF8), code);
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
                             // A file being saved, locked or unreadable: the window still opens, without that language.
+                            LogOnce(path, ex);
                         }
                     }
                 }
@@ -129,6 +132,18 @@ namespace CWAccess.Installer
             var list = new List<Choice> { new Choice { Code = "en", Name = "English" } };
             foreach (KeyValuePair<string, string> kv in found) list.Add(new Choice { Code = kv.Key, Name = kv.Value });
             return list;
+        }
+
+        private static readonly HashSet<string> logged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Writes a text or file the setup could not use to its log, once per run, for translators.</summary>
+        private static void LogOnce(string what, Exception ex)
+        {
+            lock (logged)
+            {
+                if (!logged.Add(Current + "|" + what)) return;
+            }
+            SetupLog.Write("Setup text or language file not used, English is shown instead: " + Current + ", " + what + ": " + ex.Message);
         }
 
         private static string Name(string text, string code)
@@ -146,9 +161,10 @@ namespace CWAccess.Installer
                 {
                     if (File.Exists(path)) return File.ReadAllText(path, Encoding.UTF8);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     // Locked, unreadable or not a file name: the built-in copy, if there is one.
+                    LogOnce(path, ex);
                 }
             }
             return PayloadFiles().TryGetValue(code, out string t) ? t : null;

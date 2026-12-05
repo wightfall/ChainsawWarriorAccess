@@ -182,7 +182,8 @@ namespace CWAccess.Installer
         {
             bool game = gameDir != null;
             installButton.Enabled = game && !busy;
-            uninstallButton.Enabled = game && !busy && (Installer.InstalledVersion != null || Installer.IsPatched);
+            // Leftovers count too (a mod folder, the loader or a backup without a working install), so they can be removed.
+            uninstallButton.Enabled = game && !busy && Installer.HasModFiles;
             startButton.Enabled = game && !busy;
             checkButton.Enabled = folderButton.Enabled = !busy;
         }
@@ -262,6 +263,7 @@ namespace CWAccess.Installer
                 return;
             }
             ApplyTexts();
+            SetupLog.CheckLanguage(gameDir, c.Code);
             Event(SetupText.F("ev_language", "Setup language: {0}.", c.Name));
         }
 
