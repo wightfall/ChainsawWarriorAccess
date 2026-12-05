@@ -106,9 +106,9 @@ namespace CWAccess.Installer
                 string game = ModInstaller.ResolveGameFolder(o.GameDir, host.SetupPath, host.FindGame);
                 if (game == null)
                 {
-                    say(o.GameDir != null
-                        ? "Not a Chainsaw Warrior folder (it has no " + ModInstaller.GameExe + "): " + o.GameDir + ". Nothing was changed."
-                        : "Chainsaw Warrior was not found. Give its folder with --game \"folder\".");
+                    say(o.GameDir == null ? "Chainsaw Warrior was not found. Give its folder with --game \"folder\"."
+                        : o.GameDir.Length == 0 ? "--game needs the game's folder after it. Nothing was changed."
+                        : "Not a Chainsaw Warrior folder (it has no " + ModInstaller.GameExe + "): " + o.GameDir + ". Nothing was changed.");
                     return ExitCode.NoGame;
                 }
                 if (host.GameRunning())
