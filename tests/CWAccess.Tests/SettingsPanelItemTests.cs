@@ -492,7 +492,8 @@ namespace CWAccess.Tests
             // Shift+F1 first says how to open the settings; then the same keys follow in the same order.
             Assert.DoesNotContain(":", section[0]);
             Assert.Equal(panel.Select(KeysOf), section.Skip(1).Select(KeysOf));
-            foreach (string k in keys) Assert.Contains(k, panel.Select(KeysOf));
+            // "Escape or Backspace, or F2 again" names Escape or Backspace too.
+            foreach (string k in keys) Assert.Contains(panel.Select(KeysOf), p => p.StartsWith(k, StringComparison.Ordinal));
         }
 
         private static string KeysOf(string line)

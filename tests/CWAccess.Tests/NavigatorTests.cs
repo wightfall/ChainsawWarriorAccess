@@ -240,6 +240,26 @@ namespace CWAccess.Tests
             Assert.Equal(new[] { Cue.ToggleOff }, Cues);
         }
 
+        /// <summary>An F2 switch plays only its own on or off cue, not a press cue before it.</summary>
+        [Fact]
+        public void TheModsOwnSwitchPlaysOnlyItsOnOrOffCue()
+        {
+            bool on = false;
+            Show(new NavItem
+            {
+                Key = "cues",
+                IsSwitch = true,
+                Text = () => "Sound cues, " + (on ? "on" : "off"),
+                Activate = () =>
+                {
+                    on = !on;
+                    Audio.CuePlayer.Play(on ? Cue.ToggleOn : Cue.ToggleOff);
+                },
+            });
+            Press(KeyCode.Return);
+            Assert.Equal(new[] { Cue.ToggleOn }, Cues);
+        }
+
         [Fact]
         public void AGameControlThatReadsDifferentlyRightAfterThePressIsSaidAgain()
         {
