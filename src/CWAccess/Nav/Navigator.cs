@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CWAccess.Speech;
 using UnityEngine;
@@ -24,17 +25,37 @@ namespace CWAccess.Nav
         /// <summary>Switches to a screen. Announces it unless quiet.</summary>
         public static void SetContext(ScreenContext ctx, bool announce = true)
         {
+            SetContext(ctx, announce, null);
+        }
+
+        /// <summary>
+        /// Switches to a screen. When it is the screen the mark was taken on (a list over it closed), the focus goes back
+        /// to the marked item instead of the screen's first one.
+        /// </summary>
+        public static void SetContext(ScreenContext ctx, bool announce, FocusMark back)
+        {
             if (announce && ctx != null && !(ctx is InfoPanel)) Audio.CuePlayer.Play(Audio.Cue.Screen);
             if (context != null) context.OnLeave();
             context = ctx;
             items = new List<NavItem>();
             index = 0;
+            // A press on the screen that was left is not followed on the next one.
+            watchUntil = 0f;
             if (context == null) return;
             context.OnEnter();
             Rebuild(keepFocus: false);
-            index = Mathf.Clamp(context.InitialFocus(items), 0, Mathf.Max(0, items.Count - 1));
+            int first = back != null && back.ContextId == context.Id ? back.IndexIn(items) : context.InitialFocus(items);
+            index = Mathf.Clamp(first, 0, Mathf.Max(0, items.Count - 1));
             nextRefresh = Clock.Now + context.RefreshInterval;
             if (announce) AnnounceScreen(interrupt: false);
+        }
+
+        /// <summary>Where the focus is now, to put it back with SetContext later; null without a screen.</summary>
+        public static FocusMark MarkFocus()
+        {
+            if (context == null) return null;
+            NavItem f = Focused;
+            return new FocusMark(context.Id, f != null ? f.Key : null, index);
         }
 
         public static void AnnounceScreen(bool interrupt)
@@ -57,11 +78,13 @@ namespace CWAccess.Nav
             {
                 fresh = context.Build() ?? new List<NavItem>();
             }
-            catch (System.Exception e)
+            catch (Exception e)
             {
                 Log.Error("Building items for " + context.Id + " failed: " + e);
                 fresh = new List<NavItem>();
             }
+            // A gap (null) in a screen's list must not stop the keys working.
+            fresh.RemoveAll(i => i == null);
             items = fresh;
             if (key != null)
             {
@@ -128,13 +151,14 @@ namespace CWAccess.Nav
 
         public static void SayFocused()
         {
+            Speaker.Say(FocusedText());
+        }
+
+        /// <summary>What SayFocused says: the focused item with its place, or that the list is empty.</summary>
+        public static string FocusedText()
+        {
             NavItem f = Focused;
-            if (f == null)
-            {
-                Speaker.Say(Loc.Get("nothing_here"));
-                return;
-            }
-            Speaker.Say(Spoken(f));
+            return f != null ? Spoken(f) : Loc.Get("nothing_here");
         }
 
         /// <summary>The item's text with its place in the list of the screen ("1 of 10") when that setting is on.</summary>
@@ -165,12 +189,26 @@ namespace CWAccess.Nav
 
         public static void Home()
         {
-            FocusIndex(0);
+            Jump(0);
         }
 
         public static void End()
         {
-            FocusIndex(items.Count - 1);
+            Jump(items.Count - 1);
+        }
+
+        /// <summary>Home, End and letters: to that item, with the Move cue when the focus goes to another item.</summary>
+        private static void Jump(int i)
+        {
+            if (items.Count == 0)
+            {
+                Speaker.Say(Loc.Get("nothing_here"));
+                return;
+            }
+            i = Mathf.Clamp(i, 0, items.Count - 1);
+            if (i != index) Audio.CuePlayer.Play(Audio.Cue.Move);
+            index = i;
+            SayFocused();
         }
 
         /// <summary>Page Up / Page Down: the previous or next group of items; ten items in a long list without groups.</summary>
@@ -203,8 +241,7 @@ namespace CWAccess.Nav
                 int i = (index + step) % items.Count;
                 if (Letters.Matches(items[i], c))
                 {
-                    index = i;
-                    SayFocused();
+                    Jump(i);
                     return true;
                 }
             }
@@ -214,7 +251,11 @@ namespace CWAccess.Nav
         public static void Activate()
         {
             NavItem f = Focused;
-            if (f == null) return;
+            if (f == null)
+            {
+                Speaker.Say(Loc.Get("nothing_here"));
+                return;
+            }
             if (f.Activate == null)
             {
                 Speaker.Say(f.Speak());
@@ -231,7 +272,9 @@ namespace CWAccess.Nav
             watchKey = f.Key;
             watchText = f.Speak();
             UICheckbox box = UnityObj.Get<UICheckbox>(f.Go);
-            if (!UnityObj.Alive(box)) Audio.CuePlayer.Play(Audio.Cue.Activate);
+            // The mod's own switches (F2) play their on or off cue themselves: a press cue as well would blur it.
+            bool ownSwitch = f.IsSwitch && !UnityObj.Alive(f.Go);
+            if (!UnityObj.Alive(box) && !ownSwitch) Audio.CuePlayer.Play(Audio.Cue.Activate);
             f.Activate();
             if (UnityObj.Alive(box)) Audio.CuePlayer.Play(box.isChecked ? Audio.Cue.ToggleOn : Audio.Cue.ToggleOff);
             // If the item still exists and reads differently right after the press (checkbox state, a save
@@ -276,9 +319,55 @@ namespace CWAccess.Nav
         public static void Details()
         {
             NavItem f = Focused;
-            if (f == null) return;
-            string d = f.Details != null ? f.Details() : null;
+            if (f == null)
+            {
+                Speaker.Say(Loc.Get("nothing_here"));
+                return;
+            }
+            string d = null;
+            try
+            {
+                if (f.Details != null) d = f.Details();
+            }
+            catch (Exception e)
+            {
+                // A card or text that cannot be read now: its name is still said.
+                Log.Error("Item details failed: " + e.Message);
+            }
             Speaker.Say(string.IsNullOrEmpty(d) ? f.Speak() : d);
+        }
+    }
+
+    /// <summary>Where the focus was on a screen or list, so it can go back there after a list over it closed.</summary>
+    internal sealed class FocusMark
+    {
+        public FocusMark(string contextId, string key, int index)
+        {
+            ContextId = contextId;
+            Key = key;
+            Index = index;
+        }
+
+        /// <summary>The Id of the screen or list the mark was taken on.</summary>
+        public string ContextId { get; }
+
+        /// <summary>The focused item's key (null when it had none).</summary>
+        public string Key { get; }
+
+        /// <summary>The focused item's place, used when no item has the key any more.</summary>
+        public int Index { get; }
+
+        /// <summary>The place of the marked item in these items: by its key, else where it was.</summary>
+        public int IndexIn(IList<NavItem> list)
+        {
+            if (Key != null)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i] != null && list[i].Key == Key) return i;
+                }
+            }
+            return Index;
         }
     }
 }
