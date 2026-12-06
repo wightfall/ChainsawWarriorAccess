@@ -64,7 +64,8 @@ namespace CWAccess.Nav
         internal static List<string> ForPanel(string help, IList<NavItem> items)
         {
             if (help != null) return Lines(help);
-            List<string> lines = ForItems(items, letters: false);
+            // Letters jump in these lists too.
+            List<string> lines = ForItems(items, letters: true);
             lines.Add(Loc.Get("keys_back_close"));
             return lines;
         }

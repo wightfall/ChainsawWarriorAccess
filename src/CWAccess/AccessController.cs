@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 using CWAccess.Game;
 using CWAccess.Nav;
 using CWAccess.Speech;
@@ -22,8 +22,21 @@ namespace CWAccess
             KeyCode.V, KeyCode.W, KeyCode.X, KeyCode.Y, KeyCode.Z,
         };
 
+        /// <summary>
+        /// A fade between screens takes about a second. One still showing after this many seconds is taken as stuck, and
+        /// keys act again: better a press on the wrong screen than a game that no longer takes Enter.
+        /// </summary>
+        internal const float LongestFade = 5f;
+
         private static KeyCode heldKey = KeyCode.None;
         private static float nextRepeat;
+
+        // When the game's fade between screens began (Clock.Now); below 0 while there is none.
+        private static float fadeSince = -1f;
+        private static bool fadeStuckLogged;
+
+        /// <summary>Tests: runs on Ctrl+Shift+D instead of writing the screen to the log, which needs the engine.</summary>
+        internal static Action DumpForTests;
 
         /// <summary>The key being handled now; None outside a key press. A list can close with the key that opened it.</summary>
         internal static KeyCode CurrentKey { get; private set; }
@@ -37,6 +50,8 @@ namespace CWAccess
             GameWatcher.Tick();
             Navigator.Tick();
             DebugCommands.Tick();
+            // Asked every frame, so a fade is timed from its start, not from the first key pressed during it.
+            Fading();
             HandleInput();
         }
 
@@ -44,6 +59,15 @@ namespace CWAccess
         public static void InjectKey(KeyCode key, bool shift, bool ctrl)
         {
             OnKey(key, shift, ctrl);
+        }
+
+        /// <summary>
+        /// Whether the mod acts on this key: every key it reads, and Control, which stops speech. A key binding of the
+        /// game on one of them would act a second time.
+        /// </summary>
+        internal static bool Handles(KeyCode key)
+        {
+            return key == KeyCode.LeftControl || key == KeyCode.RightControl || Array.IndexOf(Watched, key) >= 0;
         }
 
         private static void HandleInput()
@@ -61,31 +85,41 @@ namespace CWAccess
             {
                 if (Input.GetKeyDown(key))
                 {
-                    // Only Up and Down repeat while held.
-                    heldKey = key == KeyCode.UpArrow || key == KeyCode.DownArrow ? key : KeyCode.None;
-                    nextRepeat = Clock.Now + 0.45f;
-                    OnKey(key, shift, ctrl);
+                    Press(key, shift, ctrl);
                     return;
                 }
             }
+            if (heldKey != KeyCode.None) Hold(Input.GetKey(heldKey), shift, ctrl);
+        }
 
-            // Holding Up / Down repeats, like in a normal list. At the first or last item the repeat stops quietly:
-            // pressing the key there already said "Top" or "Bottom".
-            if (heldKey != KeyCode.None)
+        /// <summary>A key went down: it is handled at once, and Up or Down start repeating while held.</summary>
+        internal static void Press(KeyCode key, bool shift, bool ctrl)
+        {
+            // Only Up and Down repeat while held.
+            heldKey = key == KeyCode.UpArrow || key == KeyCode.DownArrow ? key : KeyCode.None;
+            nextRepeat = Clock.Now + 0.45f;
+            OnKey(key, shift, ctrl);
+        }
+
+        /// <summary>
+        /// Every frame while Up or Down is held (down: it still is). Holding repeats the key, like in a normal list. At the
+        /// first or last item the repeat stops quietly: pressing the key there already said "Top" or "Bottom".
+        /// </summary>
+        internal static void Hold(bool down, bool shift, bool ctrl)
+        {
+            if (heldKey == KeyCode.None) return;
+            if (!down)
             {
-                if (!Input.GetKey(heldKey))
-                {
-                    heldKey = KeyCode.None;
-                }
-                else if (Clock.Now >= nextRepeat)
-                {
-                    nextRepeat = Clock.Now + 0.12f;
-                    int dir = heldKey == KeyCode.UpArrow ? -1 : 1;
-                    int i = Navigator.Items.IndexOf(Navigator.Focused);
-                    if (i + dir < 0 || i + dir >= Navigator.Items.Count) heldKey = KeyCode.None;
-                    else Navigator.Move(dir);
-                }
+                heldKey = KeyCode.None;
+                return;
             }
+            if (Clock.Now < nextRepeat) return;
+            nextRepeat = Clock.Now + 0.12f;
+            int dir = heldKey == KeyCode.UpArrow ? -1 : 1;
+            int i = Navigator.Items.IndexOf(Navigator.Focused);
+            if (i + dir < 0 || i + dir >= Navigator.Items.Count) heldKey = KeyCode.None;
+            // As a key press, so the screen gets it first, as it gets the first press.
+            else OnKey(heldKey, shift, ctrl);
         }
 
         private static void OnKey(KeyCode key, bool shift, bool ctrl)
@@ -103,23 +137,79 @@ namespace CWAccess
             }
         }
 
-        /// <summary>Tests: no key held or being handled.</summary>
+        /// <summary>
+        /// True while the game fades from one screen to the next (G.Transitioning), until the fade has lasted LongestFade
+        /// seconds.
+        /// </summary>
+        internal static bool Fading()
+        {
+            if (!G.Transitioning)
+            {
+                fadeSince = -1f;
+                fadeStuckLogged = false;
+                return false;
+            }
+            float now = Clock.Now;
+            if (fadeSince < 0f) fadeSince = now;
+            if (now - fadeSince < LongestFade) return true;
+            if (!fadeStuckLogged)
+            {
+                fadeStuckLogged = true;
+                Log.Warn("The game's fade between screens has lasted " + LongestFade + " seconds: keys act again.");
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Keys that press something of the game: Enter, Space and 1 to 4 (a button, a choice), Escape and Backspace (a
+        /// back button, the pause menu), Shift+E (the equipment cards screen).
+        /// </summary>
+        internal static bool Presses(KeyCode key, bool shift)
+        {
+            switch (key)
+            {
+                case KeyCode.Return:
+                case KeyCode.KeypadEnter:
+                case KeyCode.Space:
+                case KeyCode.Escape:
+                case KeyCode.Backspace:
+                case KeyCode.Alpha1:
+                case KeyCode.Alpha2:
+                case KeyCode.Alpha3:
+                case KeyCode.Alpha4:
+                case KeyCode.Keypad1:
+                case KeyCode.Keypad2:
+                case KeyCode.Keypad3:
+                case KeyCode.Keypad4:
+                    return true;
+                case KeyCode.E:
+                    return shift;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Tests: no key held or being handled, no fade timed.</summary>
         internal static void ResetForTests()
         {
             heldKey = KeyCode.None;
             nextRepeat = 0f;
             CurrentKey = KeyCode.None;
             CurrentShift = false;
+            fadeSince = -1f;
+            fadeStuckLogged = false;
+            DumpForTests = null;
         }
 
         private static void Dispatch(KeyCode key, bool shift, bool ctrl)
         {
             ScreenContext ctx = Navigator.Context;
 
-            // Keys that work everywhere.
+            // Keys that work everywhere, also while the game fades: none of them presses anything of the game.
             switch (key)
             {
                 case KeyCode.F1:
+                    // Shift+F1 and F2 pressed again close their list: InfoPanel.Open knows the key that opened each list.
                     if (shift) KeyHelp.ShowAll(ctx);
                     else KeyHelp.SayScreen(ctx);
                     return;
@@ -132,14 +222,24 @@ namespace CWAccess
                     return;
                 case KeyCode.F5:
                     if (ctx != null) Navigator.AnnounceScreen(interrupt: true);
+                    else Speaker.Say(Loc.Get("nothing_here"));
                     return;
             }
             if (ctrl && shift && key == KeyCode.D)
             {
-                Diagnostics.DumpScreen();
+                if (DumpForTests != null) DumpForTests();
+                else Diagnostics.DumpScreen();
                 return;
             }
             if (ctx == null) return;
+
+            // While the game fades from one screen to the next, a press would land on the screen that is going away, or
+            // on one not said yet. The mod's own lists are not the game's: they work as usual.
+            if (Presses(key, shift) && !(ctx is InfoPanel) && Fading())
+            {
+                Speaker.Say(Loc.Get("wait_fade"));
+                return;
+            }
 
             if (ctx.HandleKey(key, shift, ctrl)) return;
 
@@ -188,7 +288,8 @@ namespace CWAccess
                     return;
             }
 
-            // Letters jump to the next item starting with that letter (menus only; the board uses letters as commands).
+            // Letters jump to the next item starting with that letter, in every list: menus, card screens, the mod's own
+            // lists, and the game board, whose letter commands it took above. With Control a letter is left alone.
             if (key >= KeyCode.A && key <= KeyCode.Z && !ctrl)
             {
                 char c = (char)('a' + (key - KeyCode.A));

@@ -42,6 +42,7 @@ namespace CWAccess
             ["edge_bottom"] = "Bottom.",
             ["no_back"] = "No way back from here.",
             ["no_item_letter"] = "Nothing starting with {0}.",
+            ["wait_fade"] = "One moment, the screen is changing.",
 
             // Screens
             ["screen_GTNSplash"] = "Splash screen. Press any key to continue.",
@@ -257,11 +258,11 @@ namespace CWAccess
             ["set_log"] = "Write speech to the log file",
 
             // Help
-            ["help_menu"] = "Up and Down arrows, or Tab: move through the screen.\nHome and End: first and last item.\nEnter or Space: press the button.\nLeft and Right arrows: change a slider.\nI: details of the item.\nEscape or Backspace: back.\nA letter: jump to the next item starting with it.",
+            ["help_menu"] = "Up and Down arrows: move through the buttons, switches, sliders and texts of the screen.\nEnter or Space: press the button, or switch a checkbox on or off.\nLeft and Right arrows: change a slider.\nI: the details of the focused item, or the item again when it has none.\nEscape or Backspace: back.",
             ["help_cards"] = "Up and Down arrows: move through the cards and buttons.\nWhen buying equipment: Enter or Space on a card buys it or puts it back; press Continue when done.\nWhen choosing one card (a weapon, an item, an enemy): Enter on a card chooses it at once; Space only selects it.\nI: everything printed on the card.\nLeft and Right arrows: previous or next kind of equipment, where the screen has tabs.\nP: points and items left.\nEscape or Backspace: back without choosing.",
             ["help_board"] = "Up and Down arrows: move through message, choices, card, status and menus.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment; Shift+E: open the equipment cards screen.\nL: game log.\nI: details of the focused item.\nEscape or Backspace: pause menu.",
             ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape: close the list.",
-            ["help_global"] = "F1: say the keys of this screen.\nShift+F1: every key of the mod and the sound cues.\nF2: mod settings.\nF5: say where you are.\nF12: find the screen reader again.\nControl: stop speech.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.",
+            ["help_global"] = "F1: say the keys of this screen.\nShift+F1: open or close the list of every key and sound cue.\nF2: open or close the mod settings.\nF5: say where you are.\nF12: find the screen reader again and say which voice speaks.\nControl: stop speech.\nControl+Shift+D: write what is on this screen to the mod's log file, for a bug report.\nUp and Down arrows, Tab and Shift+Tab: previous and next item, in every list; hold an arrow to keep moving.\nHome and End: first and last item, in every list.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.\nA letter: jump to the next item starting with it, in every list; on the game board only the letters that are not board keys.\nEnter and 1 to 4 on the number pad: the same as Enter and 1 to 4.",
             ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nEnter: switch a setting on or off; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what a sound cue means.\nEscape: close; changes are saved at once.",
 
             // Key list (Shift+F1)
@@ -353,7 +354,7 @@ namespace CWAccess
             ["actionhelp_AT_ExitBuilding"] = "Escape the building: it takes a few more cards, then you lose time, recover wounds, re-equip with new points and start the current deck again.",
             ["actionhelp_AT_EnterBuilding"] = "Go back into the building, at the start of the current deck.",
             ["actionhelp_AT_GameEquipment"] = "Look at your equipment cards.",
-            ["keys_move"] = "Up and Down arrows or Tab: move through the screen. Home and End: first and last item.",
+            ["keys_move"] = "Up and Down arrows, or Tab and Shift+Tab: move through the screen. Home and End: first and last item.",
             ["keys_press"] = "Enter or Space: press the focused button.",
             ["keys_switch"] = "Enter or Space on a checkbox: switch it on or off.",
             ["keys_adjust"] = "Left and Right arrows: change the focused slider.",
@@ -371,7 +372,7 @@ namespace CWAccess
             ["keys_select_card"] = "Space on a card: only select it.",
             ["keys_card_details"] = "I: everything printed on the focused card.",
             ["keys_tabs"] = "Left and Right arrows: previous or next kind of equipment.",
-            ["keys_tab_enter"] = "Enter on a kind of equipment: show its cards.",
+            ["keys_tab_enter"] = "Enter or Space on a kind of equipment: show its cards.",
             ["keys_points"] = "P: points left and what to do.",
             ["keys_more"] = "Shift+F1: every key and sound cue.",
             ["keys_page_groups"] = "Page Up and Page Down: previous or next group.",
