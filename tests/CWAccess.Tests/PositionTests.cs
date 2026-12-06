@@ -33,6 +33,14 @@ namespace CWAccess.Tests
             Assert.Equal("x", Position.Add("x", 10, 10, false, true));
             Assert.Equal("x", Position.Add("x", 0, 0, false, true));
             Assert.Equal(string.Empty, Position.Add(string.Empty, 0, 3, false, true));
+            Assert.Null(Position.Add(null, 0, 3, false, true));
+        }
+
+        [Fact]
+        public void ThePositionIsSaidInTheModsLanguage()
+        {
+            Assert.Equal("One, 2 of 3", Position.Add("One", 1, 3, false, true));
+            Assert.Equal(Loc.Get("position", 2, 3), Position.Add("One", 1, 3, false, true).Substring("One, ".Length));
         }
 
         [Fact]

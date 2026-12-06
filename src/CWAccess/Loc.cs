@@ -17,6 +17,11 @@ namespace CWAccess
         {
             ["mod_loaded"] = "Chainsaw Warrior Access loaded. Press F1 for keys.",
             ["speech_using"] = "Speech through {0}.",
+            ["speech_backend_nvda"] = "NVDA",
+            ["speech_backend_helper"] = "JAWS or the Windows voice",
+            ["speech_backend_jaws"] = "JAWS",
+            ["speech_backend_sapi"] = "the Windows voice",
+            ["speech_backend_none"] = "nothing: no voice was found",
             ["lang_reloaded"] = "Language file reloaded: {0}.",
             ["dump_done"] = "Screen written to the log.",
             ["and"] = "and",
@@ -253,11 +258,11 @@ namespace CWAccess
 
             // Help
             ["help_menu"] = "Up and Down arrows, or Tab: move through the screen.\nHome and End: first and last item.\nEnter or Space: press the button.\nLeft and Right arrows: change a slider.\nI: details of the item.\nEscape or Backspace: back.\nA letter: jump to the next item starting with it.",
-            ["help_cards"] = "Up and Down arrows: move through the cards and buttons.\nWhen buying equipment: Enter or Space on a card buys it or puts it back; press Continue when done.\nWhen choosing one card (a weapon, an item, an enemy): Enter on a card chooses it at once; Space only selects it.\nI: everything printed on the card.\nLeft and Right arrows: previous or next kind of equipment, where the screen has tabs.\nP: points and items left.\nEscape: back without choosing.",
-            ["help_board"] = "Up and Down arrows: move through message, choices, card, status and menus.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment; Shift+E: open the equipment cards screen.\nL: game log.\nI: details of the focused item.\nEscape: pause menu.",
-            ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape: close the list.",
+            ["help_cards"] = "Up and Down arrows: move through the cards and buttons.\nWhen buying equipment: Enter or Space on a card buys it or puts it back; press Continue when done.\nWhen choosing one card (a weapon, an item, an enemy): Enter on a card chooses it at once; Space only selects it.\nI: everything printed on the card.\nLeft and Right arrows: previous or next kind of equipment, where the screen has tabs.\nP: points and items left.\nEscape or Backspace: back without choosing.",
+            ["help_board"] = "Up and Down arrows: move through message, choices, card, status and menus.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment; Shift+E: open the equipment cards screen.\nL: game log.\nI: details of the focused item.\nEscape or Backspace: pause menu.",
+            ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape or Backspace, or the key that opened the list again: close it; a list opened from another list goes back to that list.",
             ["help_global"] = "F1: say the keys of this screen.\nShift+F1: every key of the mod and the sound cues.\nF2: mod settings.\nF5: say where you are.\nF12: find the screen reader again.\nControl: stop speech.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.",
-            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nEnter: switch a setting on or off; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume or the language.\nI: what a sound cue means.\nEscape: close; changes are saved at once.",
+            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nHome and End: first and last setting.\nEnter or Space: switch a setting on or off, or go to its next value; on a volume, play its sound.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what a sound cue means.\nEscape or Backspace, or F2 again: close the settings; changes are saved at once.",
 
             // Key list (Shift+F1)
             ["panel_all_keys"] = "All keys and sound cues",
@@ -372,10 +377,10 @@ namespace CWAccess
             ["keys_page_groups"] = "Page Up and Page Down: previous or next group.",
             ["keys_page_items"] = "Page Up and Page Down: {0} items back or forward.",
             ["keys_nothing"] = "No keys to use here yet.",
-            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume or the language.\nI: what the focused sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
-            ["help_panel_keys"] = "Up and Down arrows: move through the keys and the sound cues.\nEnter on a sound cue: play it.\nEscape or Backspace: close the list.",
-            ["help_panel_equipment"] = "Up and Down arrows: move through your equipment.\nI: everything printed on the focused card.\nEscape or Backspace: close the list.",
-            ["help_panel_log"] = "Up and Down arrows: move through the messages; the newest is last.\nHome and End: first and last message.\nEscape or Backspace: close the list.",
+            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nHome and End: first and last setting.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a volume, play its sound.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what the focused sound cue means.\nEscape or Backspace, or F2 again: close the settings; changes are saved at once.",
+            ["help_panel_keys"] = "Up and Down arrows: move through the keys and the sound cues.\nEnter on a sound cue: play it.\nEscape or Backspace, or Shift+F1 again: close the list.",
+            ["help_panel_equipment"] = "Up and Down arrows: move through your equipment.\nI: everything printed on the focused card.\nEscape or Backspace, or E again: close the list.",
+            ["help_panel_log"] = "Up and Down arrows: move through the messages; the newest is last.\nHome and End: first and last message.\nEscape or Backspace, or L again: close the list.",
             ["keys_section_global"] = "Keys everywhere:",
             ["keys_section_menu"] = "Keys in menus and on screens:",
             ["keys_section_board"] = "Keys on the game board:",
@@ -398,18 +403,24 @@ namespace CWAccess
             ["set_group_other"] = "Other",
             ["set_language"] = "Language",
             ["set_language_auto"] = "automatic, {0}",
+            ["set_speech"] = "Speech output",
+            ["set_speech_auto"] = "automatic: NVDA when it runs, otherwise JAWS or the Windows voice",
+            ["set_speech_helper"] = "JAWS or the Windows voice, even when NVDA runs",
+            ["set_braille"] = "Show speech on a braille display (NVDA)",
             ["set_roles"] = "Say the kind of control (button, slider)",
             ["set_position"] = "Say the position in the list (1 of 10)",
             ["position"] = "{0} of {1}",
             ["set_room"] = "Announce the room of each new card",
             ["set_fullcard"] = "Read the whole card when it is turned over",
+            ["set_turnhint"] = "Say how to turn over a new card",
             ["set_repeat"] = "Repeat the last message when back on the board",
-            ["set_comic"] = "Describe the intro comic pictures",
+            ["set_comic"] = "Describe each intro comic scene when it starts",
+            ["set_achprogress"] = "Announce achievement progress",
             ["set_cues"] = "Sound cues",
             ["set_cue_volume"] = "Sound cue volume",
             ["set_cue_item"] = "{0} sound volume, {1}",
             ["set_reset"] = "Reset all settings to their defaults",
-            ["set_reset_confirm"] = "Press Enter again to reset every setting.",
+            ["set_reset_confirm"] = "Press Enter again within 3 seconds to reset every setting.",
             ["set_reset_done"] = "All settings are back to their defaults.",
 
             // Sound cues: name and meaning
@@ -473,6 +484,25 @@ namespace CWAccess
         private static readonly Dictionary<string, DateTime> stamps = new Dictionary<string, DateTime>();
         private static float nextWatch;
 
+        // The files the texts in use come from, to name them when one of their lines is skipped.
+        private static string activePath;
+        private static string customPath;
+
+        // Keys whose text could not be filled in, already logged: the screens are read several times a second.
+        private static readonly HashSet<string> reportedBroken = new HashSet<string>();
+
+        /// <summary>
+        /// The lines of the files in use that are said in English because they would come out wrong (a stray brace,
+        /// other {0} {1} than the English), as written to the log: key, file and why. Emptied when a language is loaded.
+        /// </summary>
+        internal static readonly List<string> Skipped = new List<string>();
+
+        /// <summary>
+        /// Tests only: the system language to use instead of the computer's, as a name of Unity's SystemLanguage
+        /// ("Swedish") or a Windows language code ("hi-IN"). Init forgets it.
+        /// </summary>
+        internal static Func<string> SystemLanguageOverride;
+
         /// <summary>Code of the language in use ("en", "th"...).</summary>
         public static string Code { get; private set; } = "en";
 
@@ -489,6 +519,8 @@ namespace CWAccess
         public static void Init(string dir, string languageSetting)
         {
             modDir = dir;
+            // A fresh start, also between tests: the computer's own language again.
+            SystemLanguageOverride = null;
             Use(languageSetting);
         }
 
@@ -497,7 +529,11 @@ namespace CWAccess
         {
             setting = string.IsNullOrEmpty(languageSetting) ? "auto" : languageSetting;
             string code = Resolve(setting);
-            custom = modDir != null ? ReadCustom(Path.Combine(modDir, "strings.txt")) : new Dictionary<string, string>();
+            Skipped.Clear();
+            reportedBroken.Clear();
+            activePath = null;
+            customPath = modDir != null ? Path.Combine(modDir, "strings.txt") : null;
+            custom = customPath != null ? ReadCustom(customPath) : new Dictionary<string, string>();
             active = new Dictionary<string, string>();
             Code = "en";
             LanguageName = "English";
@@ -512,13 +548,16 @@ namespace CWAccess
                         foreach (KeyValuePair<string, string> kv in f.Entries)
                         {
                             if (kv.Value.Length == 0) continue;
-                            if (texts.TryGetValue(kv.Key, out string english) && !LanguageFile.PlaceholdersMatch(english, kv.Value))
+                            // A translation must fill in exactly what the English does, or it is said in English.
+                            string problem = Problem(kv.Key, kv.Value, true);
+                            if (problem != null)
                             {
-                                Log.Warn("Translation ignored, its {placeholders} differ from English: " + kv.Key);
+                                Skip(kv.Key, path, problem);
                                 continue;
                             }
                             active[kv.Key] = kv.Value;
                         }
+                        activePath = path;
                         Code = code;
                         LanguageName = f.Name;
                     }
@@ -596,36 +635,188 @@ namespace CWAccess
         {
             if (string.IsNullOrEmpty(setting)) setting = "auto";
             if (!string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)) return setting.Trim();
-            string sys = SystemCode();
-            if (sys != "en" && modDir != null && File.Exists(Path.Combine(Path.Combine(modDir, "Languages"), sys + ".txt"))) return sys;
+            // Without the mod's folder there are no files to choose from (and nothing to ask the computer).
+            return modDir == null ? "en" : FileFor(SystemLanguageName());
+        }
+
+        /// <summary>
+        /// Every language of Unity's SystemLanguage: its codes, most likely file name first, and other English names
+        /// of it besides the enum name ("Name|codes|names"). Unity 4 spells Hungarian "Hugarian"; Unity 5 has both.
+        /// </summary>
+        private static readonly string[] SystemLanguages =
+        {
+            "Afrikaans|af", "Arabic|ar", "Basque|eu", "Belarusian|be", "Bulgarian|bg", "Catalan|ca",
+            "Chinese|zh,zh-hans,zh-cn,zh-hant,zh-tw", "ChineseSimplified|zh-hans,zh-cn,zh-sg,zh|Chinese",
+            "ChineseTraditional|zh-hant,zh-tw,zh-hk,zh-mo,zh|Chinese", "Czech|cs", "Danish|da", "Dutch|nl|Flemish",
+            "English|en", "Estonian|et", "Faroese|fo", "Finnish|fi", "French|fr", "German|de", "Greek|el", "Hebrew|he,iw",
+            "Hugarian|hu|Hungarian", "Hungarian|hu", "Icelandic|is", "Indonesian|id,in", "Italian|it", "Japanese|ja",
+            "Korean|ko", "Latvian|lv", "Lithuanian|lt", "Norwegian|no,nb,nn", "Polish|pl", "Portuguese|pt", "Romanian|ro",
+            "Russian|ru", "SerboCroatian|sh,hr,sr,bs|Serbo-Croatian,Croatian,Serbian,Bosnian", "Slovak|sk",
+            "Slovenian|sl|Slovene", "Spanish|es", "Swedish|sv", "Thai|th", "Turkish|tr", "Ukrainian|uk", "Vietnamese|vi",
+        };
+
+        /// <summary>
+        /// The language file for a system language (a SystemLanguage name, or a Windows code such as "pt-BR"), "en" when
+        /// there is none: a file named with its code (sv.txt), else a regional one (pt-BR.txt for Portuguese), else
+        /// one whose "# Language:" header names it (Svenska (Swedish)).
+        /// </summary>
+        private static string FileFor(string system)
+        {
+            var codes = new List<string>();
+            var names = new List<string>();
+            LanguageCodes(system, codes, names);
+            if (codes.Count == 0 || codes[0] == "en") return "en";
+            List<string> files = LanguageFiles();
+            foreach (string c in codes)
+            {
+                foreach (string f in files) if (string.Equals(Path.GetFileNameWithoutExtension(f), c, StringComparison.OrdinalIgnoreCase)) return Path.GetFileNameWithoutExtension(f);
+            }
+            foreach (string c in codes)
+            {
+                foreach (string f in files)
+                {
+                    string code = Path.GetFileNameWithoutExtension(f);
+                    if (code.StartsWith(c + "-", StringComparison.OrdinalIgnoreCase) || code.StartsWith(c + "_", StringComparison.OrdinalIgnoreCase)) return code;
+                }
+            }
+            foreach (string f in files)
+            {
+                string header = HeaderName(f);
+                foreach (string n in names)
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(header, @"(?<!\p{L})" + System.Text.RegularExpressions.Regex.Escape(n) + @"(?!\p{L})", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    {
+                        return Path.GetFileNameWithoutExtension(f);
+                    }
+                }
+            }
             return "en";
         }
 
-        /// <summary>The system language as a file code (Unity's Application.systemLanguage).</summary>
-        private static string SystemCode()
+        /// <summary>The file codes and English names that may stand for a system language.</summary>
+        private static void LanguageCodes(string system, List<string> codes, List<string> names)
+        {
+            if (string.IsNullOrEmpty(system)) return;
+            foreach (string entry in SystemLanguages)
+            {
+                string[] parts = entry.Split('|');
+                if (!string.Equals(parts[0], system, StringComparison.OrdinalIgnoreCase)) continue;
+                codes.AddRange(parts[1].Split(','));
+                names.Add(parts[0]);
+                if (parts.Length > 2) names.AddRange(parts[2].Split(','));
+                return;
+            }
+            // A Windows code ("hi-IN", "fil"): the code itself, then the language without its country.
+            if (!System.Text.RegularExpressions.Regex.IsMatch(system, "^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$")) return;
+            string full = system.Replace('_', '-').ToLowerInvariant();
+            codes.Add(full);
+            int dash = full.IndexOf('-');
+            if (dash > 0) codes.Add(full.Substring(0, dash));
+            string english = EnglishName(full);
+            if (english.Length > 0) names.Add(english);
+        }
+
+        /// <summary>"Hindi" for "hi-IN"; empty when the runtime does not know the code.</summary>
+        private static string EnglishName(string code)
         {
             try
             {
-                switch (UnityEngine.Application.systemLanguage)
+                string name = new System.Globalization.CultureInfo(code).EnglishName;
+                int bracket = name.IndexOf(" (", StringComparison.Ordinal);
+                return bracket > 0 ? name.Substring(0, bracket) : name;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>The translations in CWAccess\Languages (not the template, nor an English file), by name.</summary>
+        private static List<string> LanguageFiles()
+        {
+            var files = new List<string>();
+            try
+            {
+                string dir = Path.Combine(modDir, "Languages");
+                if (!Directory.Exists(dir)) return files;
+                foreach (string path in Directory.GetFiles(dir, "*.txt"))
                 {
-                    case UnityEngine.SystemLanguage.Thai: return "th";
-                    case UnityEngine.SystemLanguage.German: return "de";
-                    case UnityEngine.SystemLanguage.French: return "fr";
-                    case UnityEngine.SystemLanguage.Spanish: return "es";
-                    case UnityEngine.SystemLanguage.Italian: return "it";
-                    case UnityEngine.SystemLanguage.Portuguese: return "pt";
-                    case UnityEngine.SystemLanguage.Russian: return "ru";
-                    case UnityEngine.SystemLanguage.Polish: return "pl";
-                    case UnityEngine.SystemLanguage.Dutch: return "nl";
-                    case UnityEngine.SystemLanguage.Japanese: return "ja";
-                    case UnityEngine.SystemLanguage.Korean: return "ko";
-                    case UnityEngine.SystemLanguage.Chinese: return "zh";
-                    default: return "en";
+                    string code = Path.GetFileNameWithoutExtension(path);
+                    if (!string.Equals(code, "template", StringComparison.OrdinalIgnoreCase) && !string.Equals(code, "en", StringComparison.OrdinalIgnoreCase)) files.Add(path);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not list languages: " + e.Message);
+            }
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            return files;
+        }
+
+        /// <summary>The "# Language:" header of a file; empty when it has none or still has the template's.</summary>
+        private static string HeaderName(string path)
+        {
+            try
+            {
+                using (var r = new StreamReader(path, Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = r.ReadLine()) != null)
+                    {
+                        line = line.Trim().TrimStart('﻿');
+                        if (line.Length == 0) continue;
+                        if (!line.StartsWith("#")) break;
+                        string c = line.TrimStart('#').Trim();
+                        if (!c.StartsWith("Language:", StringComparison.OrdinalIgnoreCase)) continue;
+                        c = c.Substring("Language:".Length).Trim();
+                        // A copy of the template that still says "for example Deutsch (German)" is not German.
+                        return c.IndexOf("name of your language", StringComparison.OrdinalIgnoreCase) >= 0 ? string.Empty : c;
+                    }
                 }
             }
             catch (Exception)
             {
-                return "en";
+                // Unreadable: not chosen by its header.
+            }
+            return string.Empty;
+        }
+
+        /// <summary>Unity's name of the system language ("Thai"); for one Unity does not know, the Windows code ("hi-IN").</summary>
+        private static string SystemLanguageName()
+        {
+            if (SystemLanguageOverride != null) return SystemLanguageOverride();
+            try
+            {
+                string name = SystemLanguage().ToString();
+                return name != "Unknown" ? name : WindowsLanguage() ?? name;
+            }
+            catch (Exception)
+            {
+                return "Unknown";
+            }
+        }
+
+        /// <summary>Separate so that choosing the language automatically works outside Unity too (the tests).</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static UnityEngine.SystemLanguage SystemLanguage()
+        {
+            return UnityEngine.Application.systemLanguage;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern ushort GetUserDefaultUILanguage();
+
+        /// <summary>The Windows display language as a code ("hi-IN"); null when it cannot be found.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static string WindowsLanguage()
+        {
+            try
+            {
+                return new System.Globalization.CultureInfo(GetUserDefaultUILanguage()).Name;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
@@ -659,7 +850,17 @@ namespace CWAccess
             if (!File.Exists(path)) return d;
             try
             {
-                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries) d[kv.Key] = kv.Value;
+                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries)
+                {
+                    // The player's own lines may leave a filled-in part out, but not add one or have a stray brace.
+                    string problem = Problem(kv.Key, kv.Value, false);
+                    if (problem != null)
+                    {
+                        Skip(kv.Key, path, problem);
+                        continue;
+                    }
+                    d[kv.Key] = kv.Value;
+                }
                 Log.Info("Loaded " + d.Count + " texts from " + path);
             }
             catch (Exception e)
@@ -689,45 +890,98 @@ namespace CWAccess
             {
                 return string.Format(s, args);
             }
-            catch (FormatException)
+            catch (Exception)
             {
-                // A translation with a stray brace: the English text, filled in, instead.
+                // Only a text that slipped past the checks when it was loaded: the English one, filled in, instead.
+                // Unity's old Mono throws more than FormatException for some braces, such as one at the very end.
+                if (reportedBroken.Add(key)) Skip(key, SourceOf(key), "it cannot be filled in");
                 if (texts.TryGetValue(key, out string english) && english != s)
                 {
                     try
                     {
                         return string.Format(english, args);
                     }
-                    catch (FormatException)
+                    catch (Exception)
                     {
                         // Fall through.
                     }
                 }
-                return s;
+                return key + " " + string.Join(" ", Array.ConvertAll(args, a => Convert.ToString(a)));
             }
         }
 
         /// <summary>A control's spoken text: "{name}, button" or just the name when control types are not spoken.</summary>
         public static string Role(string roleKey, params object[] args)
         {
-            if (!Settings.SpeakRoles.Value)
-            {
-                string plain = TryGet(roleKey + "_plain");
-                if (plain != null) return Format(plain, args);
-            }
+            if (!Settings.SpeakRoles.Value && TryGet(roleKey + "_plain") != null) return Get(roleKey + "_plain", args);
             return Get(roleKey, args);
         }
 
-        private static string Format(string s, object[] args)
+        /// <summary>
+        /// Why a line of a language file or strings.txt would come out wrong, or null: a brace that is not part of {0},
+        /// {1}... ("{{" and "}}" stand for a brace), or other placeholders than the English text. A translation must
+        /// fill in the same ones (same); the player's strings.txt may leave some out.
+        /// </summary>
+        private static string Problem(string key, string text, bool same)
         {
-            try
+            List<int> used = Placeholders(text);
+            if (used == null) return "a stray { or }";
+            if (!texts.TryGetValue(key, out string english)) return null;
+            List<int> wanted = Placeholders(english) ?? new List<int>();
+            bool fits = same ? used.Count == wanted.Count && used.TrueForAll(wanted.Contains) : used.TrueForAll(wanted.Contains);
+            return fits ? null : "other {0} {1} than the English";
+        }
+
+        /// <summary>
+        /// The {0}, {1}... a text fills in, smallest first; null when a brace belongs to none of them. Stricter than
+        /// string.Format ({0:N} and {0,5} are refused too), so a text accepted here formats the same in every runtime.
+        /// </summary>
+        internal static List<int> Placeholders(string s)
+        {
+            var found = new List<int>();
+            for (int i = 0; i < s.Length; i++)
             {
-                return string.Format(s, args);
+                char c = s[i];
+                if (c == '}')
+                {
+                    if (i + 1 < s.Length && s[i + 1] == '}')
+                    {
+                        i++;
+                        continue;
+                    }
+                    return null;
+                }
+                if (c != '{') continue;
+                if (i + 1 < s.Length && s[i + 1] == '{')
+                {
+                    i++;
+                    continue;
+                }
+                int j = i + 1;
+                int n = 0;
+                while (j < s.Length && j - i <= 6 && s[j] >= '0' && s[j] <= '9') n = n * 10 + (s[j++] - '0');
+                if (j == i + 1 || j >= s.Length || s[j] != '}') return null;
+                if (!found.Contains(n)) found.Add(n);
+                i = j;
             }
-            catch (FormatException)
-            {
-                return s;
-            }
+            found.Sort();
+            return found;
+        }
+
+        /// <summary>A line said in English instead of the file's: logged with its key and file, and kept for the tests.</summary>
+        private static void Skip(string key, string file, string why)
+        {
+            string line = key + " in " + file + ": " + why;
+            Skipped.Add(line);
+            Log.Warn("Said in English instead: " + line);
+        }
+
+        /// <summary>The file the text of a key in use comes from.</summary>
+        private static string SourceOf(string key)
+        {
+            if (custom.ContainsKey(key)) return customPath;
+            if (active.ContainsKey(key)) return activePath;
+            return "the mod's English texts";
         }
 
         /// <summary>All built-in English texts, for the translation template and the tests.</summary>

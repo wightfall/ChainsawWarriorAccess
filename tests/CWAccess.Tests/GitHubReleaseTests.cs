@@ -1,0 +1,121 @@
+using System;
+using System.IO;
+using CWAccess.Installer;
+using Xunit;
+
+namespace CWAccess.Tests
+{
+    /// <summary>
+    /// Reading GitHub's list of releases and comparing versions, without the network: the setup offers the newest real
+    /// release, never a draft or a test version, and no answer from GitHub makes it fail.
+    /// </summary>
+    public class GitHubReleaseTests
+    {
+        private static string Release(string tag, bool draft = false, bool prerelease = false, string assets = ",\"assets\":[]")
+        {
+            return "{\"tag_name\":\"" + tag + "\",\"name\":\"" + tag + "\",\"draft\":" + (draft ? "true" : "false") + ",\"prerelease\":" + (prerelease ? "true" : "false") + ",\"body\":\"\"" + assets + "}";
+        }
+
+        [Fact]
+        public void TheNewestReleaseIsChosenByVersionNotByOrder()
+        {
+            string json = "[" + Release("v0.3.9") + "," + Release("v0.3.10") + "," + Release("v0.3.8") + "]";
+            Assert.Equal(new Version(0, 3, 10, 0), ReleaseJson.Newest(ReleaseJson.ParseReleases(json)).Version);
+        }
+
+        [Fact]
+        public void DraftsTestVersionsAndTagsWithoutANumberAreNeverOffered()
+        {
+            string json = "[" + Release("v0.4.0", draft: true) + "," + Release("v0.3.9", prerelease: true) + "," + Release("latest") + "," + Release("v0.3.8") + "]";
+            Assert.Equal(new Version(0, 3, 8, 0), ReleaseJson.Newest(ReleaseJson.ParseReleases(json)).Version);
+            Assert.Null(ReleaseJson.Newest(ReleaseJson.ParseReleases("[" + Release("v1.0", draft: true) + "]")));
+            Assert.Null(ReleaseJson.Newest(ReleaseJson.ParseReleases("[]")));
+        }
+
+        /// <summary>A release without its "assets" list offers nothing to download instead of stopping the setup.</summary>
+        [Fact]
+        public void AReleaseWithoutAssetsOffersNothingToDownload()
+        {
+            Release r = ReleaseJson.Newest(ReleaseJson.ParseReleases("[" + Release("v0.3.8", assets: string.Empty) + "]"));
+            Assert.Null(r.Find(AssetKind.Package));
+            Assert.Null(r.Find(AssetKind.Setup));
+        }
+
+        /// <summary>GitHub's real answer has many more fields, nested objects, escaped characters and empty notes.</summary>
+        [Fact]
+        public void GitHubsFullAnswerIsRead()
+        {
+            string json = "[{\"url\":\"https://api.github.com/repos/wightfall/ChainsawWarriorAccess/releases/2\",\"id\":2,\"author\":{\"login\":\"wightfall\",\"id\":5}," +
+                          "\"tag_name\":\"v0.3.8\",\"target_commitish\":\"main\",\"name\":\"Chainsaw Warrior Access 0.3.8\",\"draft\":false,\"prerelease\":false," +
+                          "\"created_at\":\"2026-12-01T10:00:00Z\",\"assets\":[{\"url\":\"x\",\"id\":7,\"name\":\"ChainsawWarriorAccess-v0.3.8.ZIP\",\"label\":null," +
+                          "\"uploader\":{\"login\":\"wightfall\"},\"content_type\":\"application/zip\",\"size\":123456,\"download_count\":3," +
+                          "\"browser_download_url\":\"https://github.com/wightfall/ChainsawWarriorAccess/releases/download/v0.3.8/ChainsawWarriorAccess-v0.3.8.ZIP\"}," +
+                          "{\"name\":\"CWAccess-Setup-v0.3.8.EXE\",\"browser_download_url\":\"https://example.invalid/setup\",\"size\":2}]," +
+                          "\"body\":\"## New\\r\\n- Thai \\u0026 English \\u0e44\\u0e17\\u0e22\",\"reactions\":{\"+1\":2}}," +
+                          "{\"tag_name\":\"v0.3.7\",\"draft\":false,\"prerelease\":false,\"body\":null,\"assets\":[]}]";
+            Release r = ReleaseJson.Newest(ReleaseJson.ParseReleases(json));
+            Assert.Equal(new Version(0, 3, 8, 0), r.Version);
+            Assert.Equal(123456, r.Find(AssetKind.Package).Size);
+            Assert.Equal("https://example.invalid/setup", r.Find(AssetKind.Setup).Url);
+            Assert.Equal(new[] { "New", "- Thai & English ไทย" }, ReleaseNotes.Lines(r.Body));
+            Assert.Empty(ReleaseNotes.Lines(ReleaseJson.ParseReleases(json)[1].Body));
+        }
+
+        /// <summary>An error page, a rate-limit message or a cut-off answer gives no releases ("no release yet"), never a crash.</summary>
+        [Theory]
+        [InlineData("")]
+        [InlineData("null")]
+        [InlineData("[")]
+        [InlineData("{}")]
+        [InlineData("[1,2]")]
+        [InlineData("{\"message\":\"API rate limit exceeded\"}")]
+        [InlineData("<html><body>Unicorn!</body></html>")]
+        [InlineData("[{\"tag_name\":\"v0.3.8\",\"draft\":\"maybe\"}]")]
+        public void AnswersThatAreNoListOfReleasesGiveNone(string json)
+        {
+            Assert.Empty(ReleaseJson.ParseReleases(json));
+        }
+
+        [Theory]
+        [InlineData("CWAccess-Setup-v0.3.8.exe", "0.3.8.0")]
+        [InlineData("v1.2.3.4.5", "1.2.3.4")]
+        [InlineData("v0.3.10", "0.3.10.0")]
+        [InlineData("v2", "2.0.0.0")]
+        [InlineData("v01.02", "1.2.0.0")]
+        public void VersionsAreReadFromTagsAndFileNames(string text, string expected)
+        {
+            Assert.Equal(new Version(expected), Versions.Parse(text));
+        }
+
+        [Fact]
+        public void AVersionNumberTooBigIsNoVersion()
+        {
+            Assert.Null(Versions.Parse("v99999999999"));
+        }
+
+        [Fact]
+        public void VersionsCompareByNumber()
+        {
+            Assert.True(Versions.IsNewer(new Version(0, 3, 10), new Version(0, 3, 9)));
+            Assert.False(Versions.IsNewer(new Version(0, 3, 8), new Version(0, 3, 8, 0)));
+            Assert.False(Versions.IsNewer(new Version(0, 3, 7), new Version(0, 3, 8)));
+            Assert.Equal("0.3.8.1", Versions.Show(new Version(0, 3, 8, 1)));
+            Assert.Equal("0.3.8", Versions.Show(new Version(0, 3, 8, 0)));
+            Assert.Equal("not installed", Versions.Show(null));
+        }
+
+        /// <summary>A download keeps only the file's own name, in the temporary folder, whatever GitHub calls it.</summary>
+        [Theory]
+        [InlineData("ChainsawWarriorAccess-v0.3.8.zip", "-ChainsawWarriorAccess-v0.3.8.zip")]
+        [InlineData("..\\..\\evil.exe", "-evil.exe")]
+        [InlineData("a/b:c?.zip", "-b_c_.zip")]
+        [InlineData("..", "-download")]
+        [InlineData(null, "-download")]
+        public void ADownloadStaysInTheTemporaryFolder(string name, string ending)
+        {
+            string path = GitHubClient.DownloadPath(new ReleaseAsset { Name = name });
+            Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd('\\'), Path.GetDirectoryName(Path.GetFullPath(path)));
+            Assert.EndsWith(ending, path);
+        }
+    }
+}

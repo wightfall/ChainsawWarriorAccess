@@ -65,7 +65,7 @@ namespace CWAccess.Patches
                 uint current = callbackResult.m_nCurProgress, max = callbackResult.m_nMaxProgress;
                 Log.Info("Steam stored achievement " + id + " (" + current + " of " + max + ")");
                 if (Achievements.IsUnlock(current, max)) Achievements.Announce(id, "Steam");
-                else if (max > 0) Speaker.Queue(Achievements.Progress(id, current, max));
+                else if (max > 0 && Settings.AnnounceAchievementProgress.Value) Speaker.Queue(Achievements.Progress(id, current, max));
             }
             catch (Exception e)
             {
@@ -78,6 +78,12 @@ namespace CWAccess.Patches
     {
         // Achievements already said (or already unlocked when the game set them again) in this session.
         private static readonly System.Collections.Generic.HashSet<string> said = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Tests: nothing said yet.</summary>
+        internal static void ResetForTests()
+        {
+            said.Clear();
+        }
 
         /// <summary>True the first time an achievement comes up in this session (the game and Steam both report it).</summary>
         public static bool FirstTime(string id)

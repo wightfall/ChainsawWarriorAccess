@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 
@@ -35,7 +36,15 @@ namespace CWAccess.Patches
         /// <summary>Clicks a button exactly as a mouse click would.</summary>
         public static bool Click(GameObject button)
         {
-            if (button == null) return false;
+            if (!UnityObj.Alive(button)) return false;
+            // Tests record the click instead.
+            if (UnityObj.Fake != null) return UnityObj.Fake.Click(button);
+            return ClickNative(button);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ClickNative(GameObject button)
+        {
             Collider col = button.collider;
             Forced = col;
             try

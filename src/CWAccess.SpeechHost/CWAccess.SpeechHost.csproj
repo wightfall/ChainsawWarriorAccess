@@ -12,6 +12,10 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The unit tests check the helper's own logic. -->
+    <InternalsVisibleTo Include="CWAccess.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="System.Speech" />
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>

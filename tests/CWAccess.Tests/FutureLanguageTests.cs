@@ -17,6 +17,17 @@ namespace CWAccess.Tests
     [Collection("game table")]
     public class FutureLanguageTests : IDisposable
     {
+        private static readonly string GameTemplate = Path.Combine(Path.GetDirectoryName(TestPaths.Managed), "..", "CWAccess", "Languages", "game", "template.txt");
+
+        /// <summary>Needs the game's whole text table, which the mod writes where the game ran with it; skipped (with the reason) elsewhere.</summary>
+        private sealed class GameTextsFactAttribute : FactAttribute
+        {
+            public GameTextsFactAttribute()
+            {
+                if (!File.Exists(GameTemplate)) Skip = "Needs " + GameTemplate + ": start the game once with the mod (or use the gametemplate debug command).";
+            }
+        }
+
         private readonly string dir = TestPaths.NewTempDir();
         private readonly Xunit.Abstractions.ITestOutputHelper output;
 
@@ -110,12 +121,10 @@ namespace CWAccess.Tests
         /// files. Loading a language and speaking every text of the game must stay quick; texts said again (the screens
         /// are read again several times a second) cost almost nothing.
         /// </summary>
-        [Fact]
+        [GameTextsFact]
         public void ALanguageLoadsAndSpeaksAboutAsFastAsEnglish()
         {
-            string template = Path.Combine(Path.GetDirectoryName(TestPaths.Managed), "..", "CWAccess", "Languages", "game", "template.txt");
-            if (!File.Exists(template)) return; // Needs the game's texts, which are not part of the repository.
-            LanguageFile english = LanguageFile.Parse(File.ReadAllText(template, Encoding.UTF8));
+            LanguageFile english = LanguageFile.Parse(File.ReadAllText(GameTemplate, Encoding.UTF8));
             Dictionary<string, string> table = english.Sections["keys"];
             FakeGameTable.Set(table);
             List<string> shown = table.Values.Where(v => v.Length > 0).Select(v => v.Replace("%name", "Zombie").Replace("%cards", "3")).ToList();

@@ -18,13 +18,13 @@ namespace CWAccess.Game
         {
             get
             {
-                CGameScreen cur = CurrentScreen;
-                if (cur == null) return null;
+                GameObject cur = UnityObj.GameObjectOf(CurrentScreen);
+                if (!UnityObj.Alive(cur)) return null;
                 var screens = R.GetStatic<Dictionary<string, GameObject>>(typeof(CUIManager), "mGameScreens");
                 if (screens == null) return null;
                 foreach (KeyValuePair<string, GameObject> kv in screens)
                 {
-                    if (kv.Value == cur.gameObject) return kv.Key;
+                    if (UnityObj.Same(kv.Value, cur)) return kv.Key;
                 }
                 return null;
             }
@@ -33,9 +33,15 @@ namespace CWAccess.Game
         public static bool IsOverlayActive(string name)
         {
             var overlays = R.GetStatic<Dictionary<string, GameObject>>(typeof(CUIManager), "mGameOverlays");
-            if (overlays == null || !overlays.ContainsKey(name)) return false;
-            GameObject go = overlays[name];
-            return go != null && go.activeInHierarchy && CUIManager.IsActiveOverlay(name);
+            if (overlays == null || !overlays.TryGetValue(name, out GameObject go) || !UnityObj.Shown(go)) return false;
+            // What CUIManager.IsActiveOverlay asks: is it one of the overlays open now.
+            var open = R.GetStatic<List<GameObject>>(typeof(CUIManager), "mlCurrentOverlays");
+            if (open == null) return false;
+            foreach (GameObject o in open)
+            {
+                if (UnityObj.Same(o, go)) return true;
+            }
+            return false;
         }
 
         public static CUIScreen Hud => InGame ? Game.mpUIScreen : null;
@@ -44,8 +50,7 @@ namespace CWAccess.Game
         {
             get
             {
-                GameObject go = CUIManager.GetOverlay("MessageBox");
-                return go != null ? go.GetComponent<CMessageBoxOverlay>() : null;
+                return UnityObj.Get<CMessageBoxOverlay>(CUIManager.GetOverlay("MessageBox"));
             }
         }
 
@@ -55,7 +60,7 @@ namespace CWAccess.Game
             get
             {
                 CMessageBoxOverlay box = MessageBox;
-                if (box == null) return string.Empty;
+                if (!UnityObj.Alive(box)) return string.Empty;
                 // SetText puts the main text into mpModifier and the extra lines into mpGeneral / mpRound.
                 return TextUtil.Join(LabelText(R.Get<UILabel>(box, "mpModifier")), LabelText(R.Get<UILabel>(box, "mpGeneral")),
                     LabelText(R.Get<UILabel>(box, "mpRound")));
@@ -64,7 +69,7 @@ namespace CWAccess.Game
 
         public static string LabelText(UILabel l)
         {
-            return l == null ? string.Empty : TextUtil.Clean(l.text);
+            return !UnityObj.Alive(l) ? string.Empty : TextUtil.Clean(l.text);
         }
 
         /// <summary>A text of the game's table as it is on screen (English, not translated for speech).</summary>
@@ -91,7 +96,7 @@ namespace CWAccess.Game
             get
             {
                 CUIScreen hud = Hud;
-                return hud == null ? new EActionType[0] : R.Get<EActionType[]>(hud, "mlActions") ?? new EActionType[0];
+                return !UnityObj.Alive(hud) ? new EActionType[0] : R.Get<EActionType[]>(hud, "mlActions") ?? new EActionType[0];
             }
         }
 
@@ -100,7 +105,7 @@ namespace CWAccess.Game
             get
             {
                 CUIScreen hud = Hud;
-                return hud == null ? new GameObject[0] : R.Get<GameObject[]>(hud, "mpButtons") ?? new GameObject[0];
+                return !UnityObj.Alive(hud) ? new GameObject[0] : R.Get<GameObject[]>(hud, "mpButtons") ?? new GameObject[0];
             }
         }
 
@@ -113,13 +118,6 @@ namespace CWAccess.Game
         }
 
         /// <summary>True while a scene is loading or screens are fading.</summary>
-        public static bool Transitioning
-        {
-            get
-            {
-                GameObject alpha = CUIManager.mpAlpha;
-                return alpha != null && alpha.activeInHierarchy;
-            }
-        }
+        public static bool Transitioning => UnityObj.Shown(CUIManager.mpAlpha);
     }
 }

@@ -83,7 +83,7 @@ namespace CWAccess.Nav
 
         public static void ShowAll(ScreenContext ctx)
         {
-            if (ctx is InfoPanel) InfoPanel.Close();
+            // Over another list it takes that list's place; closing that list first would say "closed" and the screen.
             InfoPanel.Open(() => Loc.Get("panel_all_keys"), AllKeysItems(), help: "help_panel_keys");
         }
 
