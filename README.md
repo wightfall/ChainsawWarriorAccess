@@ -162,8 +162,16 @@ and unselected, the clock, and nightfall. Shift+F1 lists them all; Enter on one 
 Everything is spoken in **English** or **Thai** (ภาษาไทย): the mod, its setup, and the game's own texts (menus,
 choices, every card, equipment, traps, messages, tutorials, help, endings), and the names and descriptions of all
 23 Steam achievements. Only names stay as they are: the people in the credits, the companies, and a few equipment
-names (StunNux, C.A.T.S). Choose the language with **F2** (automatic follows the Windows display language when the mod
-has it). The game's English stays on screen, because its fonts have no other alphabets; only the speech changes.
+names (StunNux, C.A.T.S). Choose the language with **F2**. **Automatic** speaks the Windows display language whenever
+the mod has a file for it, whatever language that is: a file named with the language's code (`sv.txt`), else one for a
+region of it (`pt-BR.txt` for Portuguese), else one whose `# Language:` header names the language in English
+(`# Language: Svenska (Swedish)`); otherwise English. The game's English stays on screen, because its fonts have no other
+alphabets; only the speech changes.
+
+The game's instructions for the mouse ("press on the card-back to turn it over", "press and hold any card to expand it",
+"see top-left") are spoken with the mod's keys instead ("press F to turn the house card over", "press Enter on a card
+to choose it, or I to hear everything printed on it", "T says the time left"), in English, in Thai and in any language
+that has no line of its own for them. The screen keeps the game's text.
 
 **Changes take effect at once:** while a language is in use, saving its file (or `strings.txt`) reloads it in the game
 within 2 seconds, and the game says "Language file reloaded". No restart is needed to try a translation.
@@ -173,13 +181,16 @@ within 2 seconds, and the game says "Language file reloaded". No restart is need
 Two kinds of files, both plain text (`key = text`, `\n` for a line break, `#` for comments, `# Language: Name` header):
 
 - **The mod and its setup:** `CWAccess\Languages\<code>.txt`. Start from **`Languages\template.txt`** (every English
-  text of the mod, and the setup's texts under `[setup]`): copy it to `de.txt`, `es.txt`..., translate the right side,
-  keep `{0}`, `{1}` as they are (a translation with different braces is ignored and English is used).
+  text of the mod, and the setup's texts under `[setup]`): copy it to `de.txt`, `es.txt`... (name it with the
+  language's code, and give its name with the English one in brackets in the header, `# Language: Deutsch (German)`,
+  so that **automatic** finds it), translate the right side, and keep `{0}`, `{1}` as they are (braces are only for
+  them: a line with other ones or a stray `{` or `}` is said in English).
 - **The game's own texts:** `CWAccess\Languages\game\<code>.txt`, with `[keys]` (the game's text keys) and `[texts]`
   (texts on screen that are not in the game's text table). Start from **`Languages\game\template.txt`**: the mod writes
   it on your computer from the game itself (the game's texts are not shipped with the mod), and adds the texts of each
   screen as you visit it. Keep `%words` such as `%name`: the game fills them in. Filled-in parts that are known texts
-  (an enemy's name, the deck number) are translated too.
+  (an enemy's name, the deck number) are translated too. The game's instructions for the mouse are given there in the
+  keyboard wording the mod speaks: translate that.
 
 Every language file is divided into groups, each starting with a line `##### Group name`, so you can search for
 `#####` (or for the group) to jump to the texts you want:
@@ -195,8 +206,17 @@ left out (the enemy's name would be lost). `CWAccess\CWAccess.log` lists the lin
 costs no more than English while you play: it loads in a fraction of a second, and texts already translated are
 remembered, since the screens are read again several times a second.
 
-A personal `CWAccess\strings.txt` in the mod's format replaces single texts of any language and is kept by updates
-(the shipped language files are replaced by updates).
+A personal `CWAccess\strings.txt` (same format, `key = text`) replaces single texts of the mod, in whichever language is
+in use, English too, and is kept by updates (the shipped language files are replaced by updates). It can change:
+
+- any line of `Languages\template.txt` above `[setup]`, for example `hint_turn_card = F turns the card.`;
+- the name of a choice of the game board: `action_` and the game's own name of the choice, as in the template's
+  `actionhelp_` lines, for example `action_AT_Ranged = Fire` for Shoot (otherwise a choice keeps the name on its button).
+
+It cannot change the game's own texts (cards, messages, tutorials: those are in `Languages\game\<code>.txt`) or the
+setup's texts. Its lines follow the same rules, except that a line may leave out a `{0}` it does not want said; a line
+with a stray brace, or with a `{0}` the English text does not have, is said in English and listed in the log. Saving
+it reloads it in the game, like a language file.
 
 ## Building from source
 
