@@ -200,21 +200,36 @@ of the game with whether you have it and what it asks for, which otherwise only 
 
 ## Settings (F2)
 
-Everything the mod does can be changed in the game with **F2** and is saved at once in `CWAccess\CWAccess.ini`:
+Everything the mod does can be changed in the game with **F2** and is saved at once in `CWAccess\CWAccess.ini`. In
+the list, Up and Down move, Home and End go to the first and last setting, Page Up and Page Down go from group to
+group (Speech, Sound cues, Other), Enter or Space switches a setting on or off or goes to its next value (on a volume it
+plays the sound), Left and Right change a number, a volume, the language or the speech output, I says what a sound cue
+means, and Escape or Backspace closes the settings.
 
-- **Language** of the mod (automatic follows the system language when the mod has it; English; Thai).
+- **Language** of the mod: automatic (the system language when the mod has it, otherwise English), English, Thai, or
+  any other language file in `CWAccess\Languages`.
 - **Speech output**: automatic (NVDA when it runs, otherwise JAWS or the Windows voice through the mod's helper), or the
   helper even when NVDA runs, so the game has a voice of its own.
-- Showing the speech on a **braille display** through NVDA (on by default).
+- Showing the speech on a **braille display** through NVDA (on by default), also while the mod's helper speaks.
 - Saying the kind of control (button, slider) or only names.
 - **Saying the position** of the item in the list of the screen ("New Game, button, 1 of 10"; on by default). The
   cards of card screens always say their own place among the cards of their kind ("2 of 7").
-- Each kind of announcement: choices, dice, stat changes, equipment, the room of each new card, the whole card or only
-  its name when turned over, the hint to turn over a new card, tutorial boxes, repeating the last message on the
-  board, the comic descriptions, Steam's achievement progress, and how often the time left is said.
-- **Sound cues** on or off, their overall volume, and the volume of each of the 25 cues (Left/Right change it and play
-  the cue; I says what the cue means).
-- Writing the speech to `CWAccess\CWAccess.log`, and **Reset all settings to their defaults** (press Enter twice).
+- Each kind of announcement, all on by default: choices, dice, stat changes, equipment, the room of each new card, the
+  whole card or only its name when turned over, the hint to turn over a new card, tutorial boxes, repeating the last
+  message on the board, the description of each comic scene as it starts, and Steam's achievement progress (an
+  unlocked achievement is always said). Switching one off silences only its speech: sound cues and the game log (L)
+  stay.
+- How often the **time left** is said: every 10 minutes by default; F2 goes from off to 60 minutes in steps of 5.
+- **Sound cues** on or off, their overall volume (70 by default), and the volume of each of the 25 cues (100 by
+  default). Volumes go from 0 to 100 in steps of 10; Left and Right change a volume and play its sound, and I says
+  what a cue means.
+- Writing the speech to `CWAccess\CWAccess.log`, and **Reset all settings to their defaults** (press Enter twice within
+  3 seconds).
+
+In the file, a switch is `True` or `False` (`1` and `0`, `yes` and `no`, `on` and `off` work too), and a number out of
+range is brought into range. A value the mod cannot read keeps its default, and a name it does not know is left out
+when the file is saved again; `CWAccess.log` lists both. The only setting F2 does not show is `CommandFile`, a
+developer switch for testing the mod: see [Building from source](#building-from-source).
 
 ## Sound cues
 
