@@ -484,6 +484,25 @@ namespace CWAccess
         private static readonly Dictionary<string, DateTime> stamps = new Dictionary<string, DateTime>();
         private static float nextWatch;
 
+        // The files the texts in use come from, to name them when one of their lines is skipped.
+        private static string activePath;
+        private static string customPath;
+
+        // Keys whose text could not be filled in, already logged: the screens are read several times a second.
+        private static readonly HashSet<string> reportedBroken = new HashSet<string>();
+
+        /// <summary>
+        /// The lines of the files in use that are said in English because they would come out wrong (a stray brace,
+        /// other {0} {1} than the English), as written to the log: key, file and why. Emptied when a language is loaded.
+        /// </summary>
+        internal static readonly List<string> Skipped = new List<string>();
+
+        /// <summary>
+        /// Tests only: the system language to use instead of the computer's, as a name of Unity's SystemLanguage
+        /// ("Swedish") or a Windows language code ("hi-IN"). Init forgets it.
+        /// </summary>
+        internal static Func<string> SystemLanguageOverride;
+
         /// <summary>Code of the language in use ("en", "th"...).</summary>
         public static string Code { get; private set; } = "en";
 
@@ -500,6 +519,8 @@ namespace CWAccess
         public static void Init(string dir, string languageSetting)
         {
             modDir = dir;
+            // A fresh start, also between tests: the computer's own language again.
+            SystemLanguageOverride = null;
             Use(languageSetting);
         }
 
@@ -508,7 +529,11 @@ namespace CWAccess
         {
             setting = string.IsNullOrEmpty(languageSetting) ? "auto" : languageSetting;
             string code = Resolve(setting);
-            custom = modDir != null ? ReadCustom(Path.Combine(modDir, "strings.txt")) : new Dictionary<string, string>();
+            Skipped.Clear();
+            reportedBroken.Clear();
+            activePath = null;
+            customPath = modDir != null ? Path.Combine(modDir, "strings.txt") : null;
+            custom = customPath != null ? ReadCustom(customPath) : new Dictionary<string, string>();
             active = new Dictionary<string, string>();
             Code = "en";
             LanguageName = "English";
@@ -523,13 +548,16 @@ namespace CWAccess
                         foreach (KeyValuePair<string, string> kv in f.Entries)
                         {
                             if (kv.Value.Length == 0) continue;
-                            if (texts.TryGetValue(kv.Key, out string english) && !LanguageFile.PlaceholdersMatch(english, kv.Value))
+                            // A translation must fill in exactly what the English does, or it is said in English.
+                            string problem = Problem(kv.Key, kv.Value, true);
+                            if (problem != null)
                             {
-                                Log.Warn("Translation ignored, its {placeholders} differ from English: " + kv.Key);
+                                Skip(kv.Key, path, problem);
                                 continue;
                             }
                             active[kv.Key] = kv.Value;
                         }
+                        activePath = path;
                         Code = code;
                         LanguageName = f.Name;
                     }
@@ -607,36 +635,164 @@ namespace CWAccess
         {
             if (string.IsNullOrEmpty(setting)) setting = "auto";
             if (!string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)) return setting.Trim();
-            string sys = SystemCode();
-            if (sys != "en" && modDir != null && File.Exists(Path.Combine(Path.Combine(modDir, "Languages"), sys + ".txt"))) return sys;
+            // Without the mod's folder there are no files to choose from (and nothing to ask the computer).
+            return modDir == null ? "en" : FileFor(SystemLanguageName());
+        }
+
+        /// <summary>
+        /// Every language of Unity's SystemLanguage: its codes, most likely file name first, and other English names
+        /// of it besides the enum name ("Name|codes|names"). Unity 4 spells Hungarian "Hugarian"; Unity 5 has both.
+        /// </summary>
+        private static readonly string[] SystemLanguages =
+        {
+            "Afrikaans|af", "Arabic|ar", "Basque|eu", "Belarusian|be", "Bulgarian|bg", "Catalan|ca",
+            "Chinese|zh,zh-hans,zh-cn,zh-hant,zh-tw", "ChineseSimplified|zh-hans,zh-cn,zh-sg,zh|Chinese",
+            "ChineseTraditional|zh-hant,zh-tw,zh-hk,zh-mo,zh|Chinese", "Czech|cs", "Danish|da", "Dutch|nl|Flemish",
+            "English|en", "Estonian|et", "Faroese|fo", "Finnish|fi", "French|fr", "German|de", "Greek|el", "Hebrew|he,iw",
+            "Hugarian|hu|Hungarian", "Hungarian|hu", "Icelandic|is", "Indonesian|id,in", "Italian|it", "Japanese|ja",
+            "Korean|ko", "Latvian|lv", "Lithuanian|lt", "Norwegian|no,nb,nn", "Polish|pl", "Portuguese|pt", "Romanian|ro",
+            "Russian|ru", "SerboCroatian|sh,hr,sr,bs|Serbo-Croatian,Croatian,Serbian,Bosnian", "Slovak|sk",
+            "Slovenian|sl|Slovene", "Spanish|es", "Swedish|sv", "Thai|th", "Turkish|tr", "Ukrainian|uk", "Vietnamese|vi",
+        };
+
+        /// <summary>
+        /// The language file for a system language (a SystemLanguage name, or a Windows code such as "pt-BR"), "en" when
+        /// there is none: a file named with its code (sv.txt), else a regional one (pt-BR.txt for Portuguese), else
+        /// one whose "# Language:" header names it (Svenska (Swedish)).
+        /// </summary>
+        private static string FileFor(string system)
+        {
+            var codes = new List<string>();
+            var names = new List<string>();
+            LanguageCodes(system, codes, names);
+            if (codes.Count == 0 || codes[0] == "en") return "en";
+            List<string> files = LanguageFiles();
+            foreach (string c in codes)
+            {
+                foreach (string f in files) if (string.Equals(Path.GetFileNameWithoutExtension(f), c, StringComparison.OrdinalIgnoreCase)) return Path.GetFileNameWithoutExtension(f);
+            }
+            foreach (string c in codes)
+            {
+                foreach (string f in files)
+                {
+                    string code = Path.GetFileNameWithoutExtension(f);
+                    if (code.StartsWith(c + "-", StringComparison.OrdinalIgnoreCase) || code.StartsWith(c + "_", StringComparison.OrdinalIgnoreCase)) return code;
+                }
+            }
+            foreach (string f in files)
+            {
+                string header = HeaderName(f);
+                foreach (string n in names)
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(header, @"(?<!\p{L})" + System.Text.RegularExpressions.Regex.Escape(n) + @"(?!\p{L})", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    {
+                        return Path.GetFileNameWithoutExtension(f);
+                    }
+                }
+            }
             return "en";
         }
 
-        /// <summary>The system language as a file code (Unity's Application.systemLanguage).</summary>
-        private static string SystemCode()
+        /// <summary>The file codes and English names that may stand for a system language.</summary>
+        private static void LanguageCodes(string system, List<string> codes, List<string> names)
+        {
+            if (string.IsNullOrEmpty(system)) return;
+            foreach (string entry in SystemLanguages)
+            {
+                string[] parts = entry.Split('|');
+                if (!string.Equals(parts[0], system, StringComparison.OrdinalIgnoreCase)) continue;
+                codes.AddRange(parts[1].Split(','));
+                names.Add(parts[0]);
+                if (parts.Length > 2) names.AddRange(parts[2].Split(','));
+                return;
+            }
+            // A Windows code ("hi-IN", "fil"): the code itself, then the language without its country.
+            if (!System.Text.RegularExpressions.Regex.IsMatch(system, "^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$")) return;
+            string full = system.Replace('_', '-').ToLowerInvariant();
+            codes.Add(full);
+            int dash = full.IndexOf('-');
+            if (dash > 0) codes.Add(full.Substring(0, dash));
+            string english = EnglishName(full);
+            if (english.Length > 0) names.Add(english);
+        }
+
+        /// <summary>"Hindi" for "hi-IN"; empty when the runtime does not know the code.</summary>
+        private static string EnglishName(string code)
         {
             try
             {
-                switch (SystemLanguage())
+                string name = new System.Globalization.CultureInfo(code).EnglishName;
+                int bracket = name.IndexOf(" (", StringComparison.Ordinal);
+                return bracket > 0 ? name.Substring(0, bracket) : name;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>The translations in CWAccess\Languages (not the template, nor an English file), by name.</summary>
+        private static List<string> LanguageFiles()
+        {
+            var files = new List<string>();
+            try
+            {
+                string dir = Path.Combine(modDir, "Languages");
+                if (!Directory.Exists(dir)) return files;
+                foreach (string path in Directory.GetFiles(dir, "*.txt"))
                 {
-                    case UnityEngine.SystemLanguage.Thai: return "th";
-                    case UnityEngine.SystemLanguage.German: return "de";
-                    case UnityEngine.SystemLanguage.French: return "fr";
-                    case UnityEngine.SystemLanguage.Spanish: return "es";
-                    case UnityEngine.SystemLanguage.Italian: return "it";
-                    case UnityEngine.SystemLanguage.Portuguese: return "pt";
-                    case UnityEngine.SystemLanguage.Russian: return "ru";
-                    case UnityEngine.SystemLanguage.Polish: return "pl";
-                    case UnityEngine.SystemLanguage.Dutch: return "nl";
-                    case UnityEngine.SystemLanguage.Japanese: return "ja";
-                    case UnityEngine.SystemLanguage.Korean: return "ko";
-                    case UnityEngine.SystemLanguage.Chinese: return "zh";
-                    default: return "en";
+                    string code = Path.GetFileNameWithoutExtension(path);
+                    if (!string.Equals(code, "template", StringComparison.OrdinalIgnoreCase) && !string.Equals(code, "en", StringComparison.OrdinalIgnoreCase)) files.Add(path);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not list languages: " + e.Message);
+            }
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            return files;
+        }
+
+        /// <summary>The "# Language:" header of a file; empty when it has none or still has the template's.</summary>
+        private static string HeaderName(string path)
+        {
+            try
+            {
+                using (var r = new StreamReader(path, Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = r.ReadLine()) != null)
+                    {
+                        line = line.Trim().TrimStart('﻿');
+                        if (line.Length == 0) continue;
+                        if (!line.StartsWith("#")) break;
+                        string c = line.TrimStart('#').Trim();
+                        if (!c.StartsWith("Language:", StringComparison.OrdinalIgnoreCase)) continue;
+                        c = c.Substring("Language:".Length).Trim();
+                        // A copy of the template that still says "for example Deutsch (German)" is not German.
+                        return c.IndexOf("name of your language", StringComparison.OrdinalIgnoreCase) >= 0 ? string.Empty : c;
+                    }
                 }
             }
             catch (Exception)
             {
-                return "en";
+                // Unreadable: not chosen by its header.
+            }
+            return string.Empty;
+        }
+
+        /// <summary>Unity's name of the system language ("Thai"); for one Unity does not know, the Windows code ("hi-IN").</summary>
+        private static string SystemLanguageName()
+        {
+            if (SystemLanguageOverride != null) return SystemLanguageOverride();
+            try
+            {
+                string name = SystemLanguage().ToString();
+                return name != "Unknown" ? name : WindowsLanguage() ?? name;
+            }
+            catch (Exception)
+            {
+                return "Unknown";
             }
         }
 
@@ -645,6 +801,23 @@ namespace CWAccess
         private static UnityEngine.SystemLanguage SystemLanguage()
         {
             return UnityEngine.Application.systemLanguage;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern ushort GetUserDefaultUILanguage();
+
+        /// <summary>The Windows display language as a code ("hi-IN"); null when it cannot be found.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static string WindowsLanguage()
+        {
+            try
+            {
+                return new System.Globalization.CultureInfo(GetUserDefaultUILanguage()).Name;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>English and every language file in CWAccess\Languages.</summary>
@@ -677,7 +850,17 @@ namespace CWAccess
             if (!File.Exists(path)) return d;
             try
             {
-                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries) d[kv.Key] = kv.Value;
+                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries)
+                {
+                    // The player's own lines may leave a filled-in part out, but not add one or have a stray brace.
+                    string problem = Problem(kv.Key, kv.Value, false);
+                    if (problem != null)
+                    {
+                        Skip(kv.Key, path, problem);
+                        continue;
+                    }
+                    d[kv.Key] = kv.Value;
+                }
                 Log.Info("Loaded " + d.Count + " texts from " + path);
             }
             catch (Exception e)
@@ -707,45 +890,98 @@ namespace CWAccess
             {
                 return string.Format(s, args);
             }
-            catch (FormatException)
+            catch (Exception)
             {
-                // A translation with a stray brace: the English text, filled in, instead.
+                // Only a text that slipped past the checks when it was loaded: the English one, filled in, instead.
+                // Unity's old Mono throws more than FormatException for some braces, such as one at the very end.
+                if (reportedBroken.Add(key)) Skip(key, SourceOf(key), "it cannot be filled in");
                 if (texts.TryGetValue(key, out string english) && english != s)
                 {
                     try
                     {
                         return string.Format(english, args);
                     }
-                    catch (FormatException)
+                    catch (Exception)
                     {
                         // Fall through.
                     }
                 }
-                return s;
+                return key + " " + string.Join(" ", Array.ConvertAll(args, a => Convert.ToString(a)));
             }
         }
 
         /// <summary>A control's spoken text: "{name}, button" or just the name when control types are not spoken.</summary>
         public static string Role(string roleKey, params object[] args)
         {
-            if (!Settings.SpeakRoles.Value)
-            {
-                string plain = TryGet(roleKey + "_plain");
-                if (plain != null) return Format(plain, args);
-            }
+            if (!Settings.SpeakRoles.Value && TryGet(roleKey + "_plain") != null) return Get(roleKey + "_plain", args);
             return Get(roleKey, args);
         }
 
-        private static string Format(string s, object[] args)
+        /// <summary>
+        /// Why a line of a language file or strings.txt would come out wrong, or null: a brace that is not part of {0},
+        /// {1}... ("{{" and "}}" stand for a brace), or other placeholders than the English text. A translation must
+        /// fill in the same ones (same); the player's strings.txt may leave some out.
+        /// </summary>
+        private static string Problem(string key, string text, bool same)
         {
-            try
+            List<int> used = Placeholders(text);
+            if (used == null) return "a stray { or }";
+            if (!texts.TryGetValue(key, out string english)) return null;
+            List<int> wanted = Placeholders(english) ?? new List<int>();
+            bool fits = same ? used.Count == wanted.Count && used.TrueForAll(wanted.Contains) : used.TrueForAll(wanted.Contains);
+            return fits ? null : "other {0} {1} than the English";
+        }
+
+        /// <summary>
+        /// The {0}, {1}... a text fills in, smallest first; null when a brace belongs to none of them. Stricter than
+        /// string.Format ({0:N} and {0,5} are refused too), so a text accepted here formats the same in every runtime.
+        /// </summary>
+        internal static List<int> Placeholders(string s)
+        {
+            var found = new List<int>();
+            for (int i = 0; i < s.Length; i++)
             {
-                return string.Format(s, args);
+                char c = s[i];
+                if (c == '}')
+                {
+                    if (i + 1 < s.Length && s[i + 1] == '}')
+                    {
+                        i++;
+                        continue;
+                    }
+                    return null;
+                }
+                if (c != '{') continue;
+                if (i + 1 < s.Length && s[i + 1] == '{')
+                {
+                    i++;
+                    continue;
+                }
+                int j = i + 1;
+                int n = 0;
+                while (j < s.Length && j - i <= 6 && s[j] >= '0' && s[j] <= '9') n = n * 10 + (s[j++] - '0');
+                if (j == i + 1 || j >= s.Length || s[j] != '}') return null;
+                if (!found.Contains(n)) found.Add(n);
+                i = j;
             }
-            catch (FormatException)
-            {
-                return s;
-            }
+            found.Sort();
+            return found;
+        }
+
+        /// <summary>A line said in English instead of the file's: logged with its key and file, and kept for the tests.</summary>
+        private static void Skip(string key, string file, string why)
+        {
+            string line = key + " in " + file + ": " + why;
+            Skipped.Add(line);
+            Log.Warn("Said in English instead: " + line);
+        }
+
+        /// <summary>The file the text of a key in use comes from.</summary>
+        private static string SourceOf(string key)
+        {
+            if (custom.ContainsKey(key)) return customPath;
+            if (active.ContainsKey(key)) return activePath;
+            return "the mod's English texts";
         }
 
         /// <summary>All built-in English texts, for the translation template and the tests.</summary>
