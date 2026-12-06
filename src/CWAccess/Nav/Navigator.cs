@@ -272,7 +272,9 @@ namespace CWAccess.Nav
             watchKey = f.Key;
             watchText = f.Speak();
             UICheckbox box = UnityObj.Get<UICheckbox>(f.Go);
-            if (!UnityObj.Alive(box)) Audio.CuePlayer.Play(Audio.Cue.Activate);
+            // The mod's own switches (F2) play their on or off cue themselves: a press cue as well would blur it.
+            bool ownSwitch = f.IsSwitch && !UnityObj.Alive(f.Go);
+            if (!UnityObj.Alive(box) && !ownSwitch) Audio.CuePlayer.Play(Audio.Cue.Activate);
             f.Activate();
             if (UnityObj.Alive(box)) Audio.CuePlayer.Play(box.isChecked ? Audio.Cue.ToggleOn : Audio.Cue.ToggleOff);
             // If the item still exists and reads differently right after the press (checkbox state, a save
