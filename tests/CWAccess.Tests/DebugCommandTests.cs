@@ -106,10 +106,38 @@ namespace CWAccess.Tests
         [InlineData("steamachievements")]
         [InlineData("achievementsay ACHIEVEMENT_WIN_HARD")]
         [InlineData("achievementprogress ACHIEVEMENT_KILLS_TOTAL")]
+        [InlineData("backupsaves")]
+        [InlineData("deletesave 3")]
+        [InlineData("restoresaves")]
         [InlineData("help")]
         public void EveryCommandTheScriptsUseIsUnderstood(string line)
         {
             Assert.Equal(line.Split(' ')[0], Parsed(line).Name);
+        }
+
+        /// <summary>
+        /// restoresaves takes the newest backup: every backupsaves makes a folder named by the time, so a backup made
+        /// after a slot was deleted never replaces an older one. Other folders are not backups.
+        /// </summary>
+        [Fact]
+        public void RestoringSavesTakesTheNewestBackup()
+        {
+            string root = TestPaths.NewTempDir();
+            try
+            {
+                Assert.Null(DebugCommands.NewestSaveBackup(Path.Combine(root, "none")));
+                Assert.Null(DebugCommands.NewestSaveBackup(root));
+                foreach (string name in new[] { "20261211-093000", "20261211-213000", "20261209-235959", "notes", "2026121a-213001", "20261211213001" })
+                {
+                    Directory.CreateDirectory(Path.Combine(root, name));
+                }
+                File.WriteAllText(Path.Combine(root, "20261212-000000"), "a file, not a backup");
+                Assert.Equal(Path.Combine(root, "20261211-213000"), DebugCommands.NewestSaveBackup(root));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
         }
 
         [Fact]
@@ -228,6 +256,11 @@ namespace CWAccess.Tests
             Assert.Equal("ACHIEVEMENT_WIN_HARD", Parsed("achievementsay").Value);
             Assert.Equal("ACHIEVEMENT_KILLS_TOTAL", Parsed("achievementprogress").Value);
             Assert.Equal(1, Parsed("achievementprogress").Progress);
+            Assert.Equal(2, Parsed("deletesave 2").Value);
+            Assert.Contains("deletesave 1-3", Refused("deletesave"));
+            Assert.Contains("deletesave 1-3", Refused("deletesave 4"));
+            Assert.Contains("deletesave 1-3", Refused("deletesave all"));
+            Assert.Contains("takes nothing after it", Refused("restoresaves now"));
             Assert.Equal(42, Parsed("achievementprogress ACHIEVEMENT_KILLS_TOTAL 42").Progress);
             Assert.Contains("achievementprogress [AchievementId] [1-99]", Refused("achievementprogress ACHIEVEMENT_KILLS_TOTAL 100"));
             Assert.Contains("achievementprogress [AchievementId] [1-99]", Refused("achievementprogress ACHIEVEMENT_KILLS_TOTAL x"));
