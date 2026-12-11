@@ -7,6 +7,7 @@
 
 ##### General speech
 mod_loaded = Chainsaw Warrior Access พร้อมใช้งานแล้ว กด F1 เพื่อฟังปุ่มลัด
+mod_patches_failed = ฟีเจอร์บางอย่างของม็อดเริ่มทำงานไม่ได้ ไฟล์ CWAccess.log ในโฟลเดอร์ CWAccess บอกว่าเป็นฟีเจอร์ใด
 speech_using = พูดผ่าน {0}
 speech_backend_nvda = NVDA
 speech_backend_helper = JAWS หรือเสียงของ Windows
@@ -256,6 +257,7 @@ category_W = อาวุธหนัก
 category_S = พิเศษ
 card_room_unknown = ห้องที่ไม่รู้จัก
 card_face_down = การ์ดยังคว่ำอยู่
+card_warning = สัญญาณเตือนจาก {0} ให้ใช้ก่อนพลิกการ์ด
 card_none = ไม่มีการ์ด
 card_enemy = {0}, {1}
 card_enemy_plain = {0}, ศัตรู
@@ -263,7 +265,7 @@ card_enemy_short = {0}, พลังต่อสู้ระยะประช�
 card_trap = กับดัก: {0}
 card_trap_short = กับดัก: {0}
 card_rating = พลังต่อสู้ระยะประชิด {0}
-card_can_escape = หนีจากศัตรูนี้ได้
+card_can_escape = หนีจากศัตรูนี้ได้หลังการต่อสู้รอบแรก
 card_no_escape = หนีไม่ได้
 card_enemies_left = มีศัตรู {0} ตัวที่นี่
 card_also_here = ที่นี่ยังมี: {0}
@@ -304,7 +306,7 @@ type_Slime = เมือก
 eq_uses = ใช้ได้อีก {0} จาก {1} ครั้ง
 eq_clips = แม็กสำรอง {0} อัน
 eq_cats_on = ติดกล้อง CATS
-eq_scrambled = ถูกรบกวนอีก {0} ตา
+eq_scrambled = ถูกรบกวนอีก {0} ตามเวลาในเกม
 eq_cost = ราคา {0} แต้ม
 eq_electrical = ใช้ไฟฟ้า
 eq_cats_attached = ติดกล้อง CATS แล้ว
