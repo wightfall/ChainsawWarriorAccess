@@ -41,6 +41,9 @@ namespace CWAccess
         /// <summary>stat: the player's field (PlayerStats).</summary>
         public FieldInfo Field;
 
+        /// <summary>achievementprogress: the progress to report, of 100 (1 when none was given).</summary>
+        public int Progress = 1;
+
         /// <summary>key: Shift held with the key.</summary>
         public bool Shift;
 
@@ -80,7 +83,7 @@ namespace CWAccess
             "perf [seconds]",
             "achievements",
             "achievementsay [AchievementId]",
-            "achievementprogress [AchievementId]",
+            "achievementprogress [AchievementId] [1-99]",
             "steamachievements",
             "keybindings",
             "help",
@@ -227,8 +230,15 @@ namespace CWAccess
                     c.Value = a.Length == 1 ? a[0] : "ACHIEVEMENT_WIN_HARD";
                     return null;
                 case "achievementprogress":
-                    if (a.Length > 1) return Needs(c);
-                    c.Value = a.Length == 1 ? a[0] : "ACHIEVEMENT_KILLS_TOTAL";
+                    if (a.Length > 2) return Needs(c);
+                    c.Value = a.Length >= 1 ? a[0] : "ACHIEVEMENT_KILLS_TOTAL";
+                    if (a.Length == 2)
+                    {
+                        // The mod says each progress once (the same number again is silent): a new number is heard.
+                        int n;
+                        if (!int.TryParse(a[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out n) || n < 1 || n > 99) return Needs(c);
+                        c.Progress = n;
+                    }
                     return null;
                 case "perf":
                     return CheckPerf(c);
@@ -418,7 +428,7 @@ namespace CWAccess
                     Speaker.Say(Patches.Achievements.Unlocked((string)c.Value));
                     break;
                 case "achievementprogress":
-                    ShowAchievementProgress((string)c.Value);
+                    ShowAchievementProgress((string)c.Value, c.Progress);
                     break;
                 case "steamachievements":
                     ListSteamAchievements();
@@ -601,11 +611,11 @@ namespace CWAccess
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void ShowAchievementProgress(string id)
+        private static void ShowAchievementProgress(string id, int progress)
         {
             // Shows Steam's progress pop-up for an achievement (changes nothing): Steam then reports it, which checks
             // that the mod hears Steam's reports and says them.
-            Log.Info("IndicateAchievementProgress " + id + ": " + Steamworks.SteamUserStats.IndicateAchievementProgress(id, 1, 100));
+            Log.Info("IndicateAchievementProgress " + id + " " + progress + "/100: " + Steamworks.SteamUserStats.IndicateAchievementProgress(id, (uint)progress, 100));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
