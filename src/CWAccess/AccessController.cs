@@ -46,6 +46,8 @@ namespace CWAccess
 
         public static void Update()
         {
+            // The game ends inside the call that deals the last wound: that wound is said before the end screen.
+            GameWatcher.TickEnded();
             ScreenTracker.Tick();
             GameWatcher.Tick();
             Navigator.Tick();

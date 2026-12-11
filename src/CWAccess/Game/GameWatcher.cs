@@ -58,15 +58,23 @@ namespace CWAccess.Game
             lastState = EGameState.GS_None;
         }
 
+        /// <summary>
+        /// When the game watched has just ended: says its last changes (the fatal wound) and stops watching it. Called
+        /// before the screens are looked at, so the end screen, which is announced after what is being said, follows
+        /// the wound that caused it. Nothing happens during a game or with no game watched.
+        /// </summary>
+        public static void TickEnded()
+        {
+            if (G.InGame || watchedGame == null) return;
+            SayLastChanges();
+            Reset();
+        }
+
         public static void Tick()
         {
             if (!G.InGame)
             {
-                if (watchedGame != null)
-                {
-                    SayLastChanges();
-                    Reset();
-                }
+                TickEnded();
                 return;
             }
             CGame game = G.Game;

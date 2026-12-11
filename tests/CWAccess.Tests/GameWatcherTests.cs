@@ -186,6 +186,25 @@ namespace CWAccess.Tests
         }
 
         [Fact]
+        public void TheEndOfAGameIsSaidBeforeTheScreensAreLookedAt()
+        {
+            CGame game = Playing();
+            // During a game the early look says nothing: changes wait for Tick, after the screens.
+            game.mpPlayer.mnWounds = 1;
+            GameWatcher.TickEnded();
+            Assert.Empty(Spoken);
+            game.mpPlayer.mnWounds = 0;
+            game.meGameState = EGameState.GS_EndGame;
+            CGameManager.mpGame = null;
+            GameWatcher.TickEnded();
+            Assert.Equal(new[] { "Wounds 0 of 12 (-10)" }, Spoken);
+            // Said once: the later Tick of the same frame has nothing more to say.
+            TakeSpeech();
+            GameWatcher.Tick();
+            Assert.Empty(Spoken);
+        }
+
+        [Fact]
         public void TheVenomThatEndsTheGameIsSaid()
         {
             CGame game = Playing();
