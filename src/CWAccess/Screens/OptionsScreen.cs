@@ -129,7 +129,7 @@ namespace CWAccess.Screens
                 Text = () =>
                 {
                     string caption = Caption(UnityObj.FindChild(root, captionObject));
-                    return Loc.Role("role_checkbox", caption.Length > 0 ? caption : Loc.Get(fallback), Loc.Get(state() ? "state_on" : "state_off"));
+                    return Loc.Role("role_checkbox", !string.IsNullOrEmpty(caption) ? caption : Loc.Get(fallback), Loc.Get(state() ? "state_on" : "state_off"));
                 },
                 Activate = () => ClickPatches.Click(go),
             };

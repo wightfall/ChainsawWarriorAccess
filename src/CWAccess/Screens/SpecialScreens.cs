@@ -29,7 +29,17 @@ namespace CWAccess.Screens
             base.OnEnter();
             EndScore.Result r = EndScore.Take();
             // Only the result of the game whose score the screen shows (the debug command shows the screen without one).
-            if (r != null && G.LabelText(UnityObj.Alive(screen) ? screen.mpPlayerScore : null).Contains(r.Shown.ToString())) result = r;
+            if (r != null && ShowsScore(G.LabelText(UnityObj.Alive(screen) ? screen.mpPlayerScore : null), r.Shown)) result = r;
+        }
+
+        /// <summary>Whether the score text on screen ("Score: 120") shows exactly this number.</summary>
+        internal static bool ShowsScore(string text, int score)
+        {
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text ?? string.Empty, "[0-9]+"))
+            {
+                if (m.Value == score.ToString()) return true;
+            }
+            return false;
         }
 
         /// <summary>The final score and why it differs from the one shown; null when they are the same.</summary>
