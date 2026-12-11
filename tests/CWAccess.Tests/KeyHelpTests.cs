@@ -112,6 +112,34 @@ namespace CWAccess.Tests
             Assert.Equal(new[] { Loc.Get("keys_move"), Loc.Get("keys_back_close") }, KeyHelp.ForPanel(null, items));
         }
 
+        /// <summary>
+        /// Letters jump in every list, and a long list says so in its F1, also one with keys of its own: just before how
+        /// to close it. A short list leaves it out, as screens do.
+        /// </summary>
+        [Fact]
+        public void LongListsSayThatALetterJumps()
+        {
+            var shortList = new List<NavItem>();
+            var longList = new List<NavItem>();
+            foreach (string name in new[] { "Shotgun", "Medikit", "Flamer", "Grenade" })
+            {
+                string n = name;
+                if (shortList.Count < 3) shortList.Add(NavItem.Label(n, () => n));
+                longList.Add(NavItem.Label(n, () => n));
+            }
+            foreach (string help in new[] { "help_panel_settings", "help_panel_keys", "help_panel_equipment", "help_panel_log" })
+            {
+                List<string> own = KeyHelp.Lines(help);
+                List<string> lines = KeyHelp.ForPanel(help, longList);
+                Assert.Equal(own.Count + 1, lines.Count);
+                Assert.Equal(Loc.Get("keys_letters"), lines[lines.Count - 2]);
+                Assert.Equal(own.Last(), lines.Last());
+                Assert.Equal(own, KeyHelp.ForPanel(help, shortList));
+            }
+            Assert.Contains(Loc.Get("keys_letters"), KeyHelp.ForPanel(null, longList));
+            Assert.DoesNotContain(Loc.Get("keys_letters"), KeyHelp.ForPanel(null, shortList));
+        }
+
         [Fact]
         public void TheKeysAreSaidInTheModsLanguage()
         {

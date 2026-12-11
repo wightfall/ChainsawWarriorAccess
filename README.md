@@ -101,7 +101,13 @@ exit code: `start /wait CWAccess-Setup.exe --quiet` then `echo %ERRORLEVEL%` in 
 
 Press **F1** on any screen to hear the keys that work there. Nothing opens: the mod works out the keys from what is
 on the screen (a slider, a checkbox, cards, a Back button...). Press **Shift+F1** for the list of every key of the
-mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escape to close).
+mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escape or Backspace, or Shift+F1 again, to
+close).
+
+While the game fades from one screen to the next, a press would land on the screen that is going away. So until the
+new screen is there, the keys that press something (Enter, Space, 1 to 4, F, Escape, Backspace and Shift+E) do
+nothing and the mod says "One moment, the screen is changing."; press the key again when the new screen is announced.
+The mod's own lists (Shift+F1, F2, the equipment list and the game log) work as usual.
 
 ### Everywhere
 
@@ -112,15 +118,17 @@ mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escap
 | Page Up / Page Down | Previous / next group of items (the sections of the Shift+F1 list and of the settings, the pages of the game's Help, the parts of the board, the cards and buttons of card screens, the achievements); in a long list without groups such as the game log, 10 items |
 | Enter | Press the button, choose the card |
 | Space | Press the button; on card pickers only select the card |
+| Enter and 1 to 4 on the number pad | The same as Enter and 1 to 4 |
 | Left / Right arrows | Change a slider or setting; switch the equipment tab |
-| I | Details of the item: everything printed on a card; on a choice of the game board, what it does |
-| Escape or Backspace | Back / cancel; on the game board: pause menu |
-| A letter (menus) | Jump to the next item starting with that letter (when the mod speaks Thai, the game's English name on screen counts too) |
-| F1 / Shift+F1 | Keys of this screen / all keys and sound cues |
-| F2 | Mod settings |
+| I | Details of the focused item: everything printed on a card, what a choice of the game board does, what a sound cue means; an item without details is said again |
+| Escape or Backspace | Back / cancel / close a list; on the game board: pause menu |
+| A letter | Jump to the next item starting with that letter, in every list (when the mod speaks Thai, the game's English name on screen counts too); on the game board only the letters that are not board keys |
+| F1 / Shift+F1 | Keys of this screen / open or close the list of all keys and sound cues |
+| F2 | Open or close the mod settings |
 | F5 | Say where you are again |
-| F12 | Find the screen reader again (after starting or closing NVDA or JAWS) |
+| F12 | Find the screen reader again (after starting or closing NVDA or JAWS) and say which voice speaks ("Speech through NVDA.") |
 | Control | Stop speech |
+| Control+Shift+D | Write what is on the screen to `CWAccess\CWAccess.log`, for a bug report |
 
 The mod's lists (your equipment with E, the game log with L, all keys with Shift+F1, the settings with F2) close with
 Escape or Backspace, or with the key that opened them pressed again. A list opened from another list goes back to that
