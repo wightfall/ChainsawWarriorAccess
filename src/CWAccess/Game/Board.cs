@@ -240,7 +240,9 @@ namespace CWAccess.Game
                 foreach (StatsCardBase e in g.mlCurrentCombat) if (e != c) others.Add(CardText.Short(e));
                 if (others.Count > 0) parts.Add(Loc.Get("card_also_here", string.Join("; ", others.ToArray())));
             }
-            if (g.mnRound > 0) parts.Add(Loc.Get("card_round", g.mnRound));
+            // mnRound counts the rounds already fought (CGame adds one at the end of each round and sets 0 on a new card),
+            // so the round being fought is one more. Only a fight with an enemy has rounds.
+            if (c != null && c.Class == "Enemy") parts.Add(Loc.Get("card_round", g.mnRound + 1));
             return TextUtil.Join(parts);
         }
 

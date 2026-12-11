@@ -62,8 +62,20 @@ namespace CWAccess.Tests
             string details = Board.CardDetails();
             Assert.StartsWith(CardText.Room(zombie), details);
             Assert.Contains("Slow but strong.", details);
-            Assert.EndsWith(Loc.Get("card_round", 2), details);
+            // Two rounds fought: this is the third.
+            Assert.EndsWith(Loc.Get("card_round", 3), details);
             Assert.DoesNotContain(Loc.Get("card_also_here", string.Empty).Trim(), details);
+            game.mnRound = 0;
+            Assert.EndsWith(Loc.Get("card_round", 1), Board.CardDetails());
+        }
+
+        [Fact]
+        public void ACardWithoutAnEnemyHasNoCombatRound()
+        {
+            CGame game = FakeGame.Start();
+            game.mpCurrentCard = new StatsTrap { Class = "Trap", Name = "Trap_Chasm_Name" };
+            FlipCardPatch.Flipped = true;
+            Assert.DoesNotContain(Loc.Get("card_round", 1), Board.CardDetails());
         }
 
         [Fact]
