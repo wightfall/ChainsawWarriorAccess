@@ -1,11 +1,13 @@
 using System.Collections.Generic;
+using CWAccess.Audio;
 using CWAccess.Speech;
 
 namespace CWAccess.Game
 {
     /// <summary>
-    /// Compares the player's numbers every frame and says what changed: wounds, endurance, venom,
-    /// radiation, skills, equipment points, time, equipment, and the choices offered.
+    /// Compares the player's numbers every frame and says what changed: wounds, endurance, venom, radiation, skills,
+    /// equipment points, time, nightfall, equipment, and the choices offered. Every change plays its sound cue and goes
+    /// into the game log (L); the announcement settings only decide whether it is spoken.
     /// </summary>
     internal static class GameWatcher
     {
@@ -15,6 +17,9 @@ namespace CWAccess.Game
             public ESkillType Skill;
             public bool SkillKnown;
         }
+
+        /// <summary>Night falls when 30 minutes are left: 60 of the game's 30-second ticks.</summary>
+        private const int NightTicks = 60;
 
         private static CGame watchedGame;
         private static Snapshot last;
@@ -29,7 +34,6 @@ namespace CWAccess.Game
         private static Dictionary<WeaponInfo, string> lastEquipment = new Dictionary<WeaponInfo, string>();
         private static long lastActions;
         private static EGameState lastState = EGameState.GS_None;
-        private static bool creating;
 
         /// <summary>The board has just said the choices itself: do not say them again.</summary>
         public static void MarkActionsAnnounced()
@@ -52,14 +56,17 @@ namespace CWAccess.Game
             spare = new Snapshot();
             nextSlowCheck = 0f;
             lastState = EGameState.GS_None;
-            creating = false;
         }
 
         public static void Tick()
         {
             if (!G.InGame)
             {
-                if (watchedGame != null) Reset();
+                if (watchedGame != null)
+                {
+                    SayLastChanges();
+                    Reset();
+                }
                 return;
             }
             CGame game = G.Game;
@@ -69,29 +76,35 @@ namespace CWAccess.Game
                 last = Take(game, new Snapshot());
                 lastEquipment = EquipmentState(game);
                 lastActions = ActionsSignature();
+                lastState = game.meGameState;
                 GameLog.Clear();
                 return;
             }
             Snapshot now = Take(game, spare);
-            creating = game.meGameState <= EGameState.GS_InitEnd;
+            bool creating = game.meGameState <= EGameState.GS_InitEnd;
             bool rolled = game.meGameState == EGameState.GS_RollEnd && lastState != EGameState.GS_RollEnd;
             lastState = game.meGameState;
-            if (rolled)
-            {
-                string var = SayCreationRoll(game);
-                // Side effects of the roll (the Strength skill adds 1 to hand-to-hand) are still said.
-                if (Settings.AnnounceStats.Value) SayStatChanges(last, now, var);
-            }
-            else if (Settings.AnnounceStats.Value) SayStatChanges(last, now, null);
+            // The stat just rolled is said with its roll; side effects of the roll (the Strength skill adds 1 to
+            // hand-to-hand) are said as changes.
+            SayStatChanges(last, now, rolled ? SayCreationRoll(game) : null, creating);
             SayTime(last.Time, now.Time);
             spare = last;
             last = now;
             float t = Clock.Now;
             if (t < nextSlowCheck) return;
             nextSlowCheck = t + SlowCheckEvery;
-            if (Settings.AnnounceEquipment.Value) SayEquipmentChanges(game);
-            else lastEquipment = EquipmentState(game);
+            SayEquipmentChanges(game);
             SayActions();
+        }
+
+        /// <summary>
+        /// The game has just ended. It ends inside the very call that dealt the last wound (or venom, or radiation),
+        /// so that change was never seen while the game ran; the player of the game just left still holds it.
+        /// </summary>
+        private static void SayLastChanges()
+        {
+            if (last == null || watchedGame.mpPlayer == null) return;
+            SayStatChanges(last, Take(watchedGame, spare), null, false);
         }
 
         /// <summary>Copies the player's values into s and returns it.</summary>
@@ -110,50 +123,59 @@ namespace CWAccess.Game
             s.Points = p.mnEquipmentPoints;
             s.Time = p.mnCurrentTime;
             s.Skill = p.meSkill;
-            s.SkillKnown = g.meGameState > EGameState.GS_StatRolls || p.mnSkill != 0;
+            s.SkillKnown = Status.SkillKnown(g);
             return s;
         }
 
-        private static void Say(string text)
+        /// <summary>Into the game log (L) always; spoken only when its setting is on.</summary>
+        private static void Announce(string text, bool speak)
         {
             GameLog.Add(text);
-            Speaker.Queue(text);
+            if (speak) Speaker.Queue(text);
         }
 
-        private static void SayStatChanges(Snapshot a, Snapshot b, string except)
+        /// <param name="rolled">The stat rolled in character creation just now (said with its roll), or null.</param>
+        private static void SayStatChanges(Snapshot a, Snapshot b, string rolled, bool creating)
         {
-            var parts = new List<string>();
-            if (except == "Endurance") a.Endurance = b.Endurance;
-            if (except == "InitialWoundsMax")
+            if (rolled == "Endurance") a.Endurance = b.Endurance;
+            if (rolled == "InitialWoundsMax")
             {
                 a.Wounds = b.Wounds;
                 a.WoundsMax = b.WoundsMax;
             }
-            if (except == "HtH") a.HtH = b.HtH;
-            if (except == "InitialMarksman") a.Marksman = b.Marksman;
-            if (except == "Reflex") a.Reflex = b.Reflex;
-            if (except == "EquipmentPoints") a.Points = b.Points;
-            if (b.Wounds < a.Wounds) Audio.CuePlayer.Play(Audio.Cue.Damage);
-            else if (b.Wounds > a.Wounds && a.WoundsMax == b.WoundsMax) Audio.CuePlayer.Play(Audio.Cue.Heal);
-            if (b.Poison > a.Poison || b.Radiation > a.Radiation) Audio.CuePlayer.Play(Audio.Cue.Contamination);
-            if (a.Wounds != b.Wounds || a.WoundsMax != b.WoundsMax) parts.Add(Loc.Get("stat_wounds_change", b.Wounds, b.WoundsMax, Delta(b.Wounds - a.Wounds)));
-            if (a.Endurance != b.Endurance) parts.Add(Loc.Get("stat_endurance_change", b.Endurance, Delta(b.Endurance - a.Endurance)));
-            if (a.Poison != b.Poison) parts.Add(Loc.Get("stat_venom_change", b.Poison, b.Endurance, Delta(b.Poison - a.Poison)));
-            if (a.Radiation != b.Radiation) parts.Add(Loc.Get("stat_radiation_change", b.Radiation, b.Endurance, Delta(b.Radiation - a.Radiation)));
+            if (rolled == "HtH") a.HtH = b.HtH;
+            if (rolled == "InitialMarksman") a.Marksman = b.Marksman;
+            if (rolled == "Reflex") a.Reflex = b.Reflex;
+            if (rolled == "EquipmentPoints") a.Points = b.Points;
+            if (rolled == "InitialSkill") a.Skill = b.Skill;
+            if (b.Wounds < a.Wounds) CuePlayer.Play(Cue.Damage);
+            else if (b.Wounds > a.Wounds && a.WoundsMax == b.WoundsMax) CuePlayer.Play(Cue.Heal);
+            if (b.Poison > a.Poison || b.Radiation > a.Radiation) CuePlayer.Play(Cue.Contamination);
+            var parts = new List<string>();
+            if (a.Wounds != b.Wounds || a.WoundsMax != b.WoundsMax) parts.Add(Loc.Get("stat_wounds_change", b.Wounds, b.WoundsMax, Delta(b.Wounds - a.Wounds, creating)));
+            if (a.Endurance != b.Endurance) parts.Add(Loc.Get("stat_endurance_change", b.Endurance, Delta(b.Endurance - a.Endurance, creating)));
+            if (a.Poison != b.Poison) parts.Add(Loc.Get("stat_venom_change", b.Poison, b.Endurance, Delta(b.Poison - a.Poison, creating)));
+            if (a.Radiation != b.Radiation) parts.Add(Loc.Get("stat_radiation_change", b.Radiation, b.Endurance, Delta(b.Radiation - a.Radiation, creating)));
             if (a.HtH != b.HtH) parts.Add(Loc.Get("stat_hth_change", b.HtH));
             if (a.HtHMod != b.HtHMod && b.HtHMod != 0) parts.Add(Loc.Get("stat_hthmod_change", Signed(b.HtHMod)));
             if (a.Marksman != b.Marksman) parts.Add(Loc.Get("stat_marksman_change", Signed(b.Marksman)));
             if (a.Reflex != b.Reflex) parts.Add(Loc.Get("stat_reflex_change", b.Reflex));
+            // Before its roll the skill is only the default value: not a skill to announce.
+            if (a.Skill != b.Skill && b.SkillKnown) parts.Add(Loc.Get("stat_skill_change", Status.SkillName(b.Skill)));
             if (a.Points != b.Points) parts.Add(Loc.Get("stat_points_change", b.Points));
-            if (parts.Count > 0) Say(TextUtil.Join(parts));
+            if (parts.Count > 0) Announce(TextUtil.Join(parts), Settings.AnnounceStats.Value);
         }
 
-        /// <summary>Character creation: say the stat just rolled, even when it is 0 or unchanged.</summary>
+        /// <summary>
+        /// Character creation: say the stat just rolled, even when it is 0 or unchanged. Always spoken: it is the
+        /// answer to the player's own roll. Returns the stat's name in the game's list ("Endurance"), or null.
+        /// </summary>
         private static string SayCreationRoll(CGame g)
         {
             int i = g.mnStatVar - 1;
             if (g.mpPlayer.mlStats == null || i < 0 || i >= g.mpPlayer.mlStats.Count) return null;
-            System.Collections.Generic.Dictionary<string, string> stat = g.mpPlayer.mlStats[i];
+            Dictionary<string, string> stat = g.mpPlayer.mlStats[i];
+            if (stat == null) return null;
             string var = stat.ContainsKey("var") ? stat["var"] : string.Empty;
             PlayerStats p = g.mpPlayer;
             string value;
@@ -171,26 +193,30 @@ namespace CWAccess.Game
             // The game's stat titles are plain English strings; spoken in the mod's language when translated.
             string title = stat.ContainsKey("title") ? GameText.Speak(stat["title"]) : var;
             if (var == "EquipmentPoints") title = Loc.Get("stat_points", string.Empty).Trim();
-            Say(Loc.Get("stat_rolled", title, value));
+            Announce(Loc.Get("stat_rolled", title, value), true);
             return var;
         }
 
         private static void SayTime(int before, int after)
         {
-            if (before > 60 && after <= 60) Audio.CuePlayer.Play(Audio.Cue.Night);
+            if (after >= before) return;
+            bool nightfall = before > NightTicks && after <= NightTicks;
             int every = Settings.TimeEveryMinutes.Value;
-            if (every <= 0 || after >= before || after <= 0) return;
-            // One tick is 30 seconds; 120 ticks are the full hour.
+            // One tick is 30 seconds; 120 ticks are the full hour. Rounded up, so reaching exactly 50:00 counts as
+            // passing the 50 minute mark.
             int step = every * 2;
-            // Rounded up, so reaching exactly 50:00 counts as passing the 50 minute mark.
-            if ((before + step - 1) / step != (after + step - 1) / step)
-            {
-                Audio.CuePlayer.Play(Audio.Cue.Time);
-                Say(Status.TimeText(after));
-            }
+            bool mark = every > 0 && after > 0 && (before + step - 1) / step != (after + step - 1) / step;
+            if (nightfall) CuePlayer.Play(Cue.Night);
+            if (mark) CuePlayer.Play(Cue.Time);
+            // Time running out ends the game, and the end screen says so.
+            if (after <= 0) return;
+            // Nightfall changes the rules (hand-to-hand is 1 lower without a torch or goggles), so it is always said;
+            // it gives the time left too, in place of a time mark passed at the same moment.
+            if (nightfall) Announce(Loc.Get("night_falls", Status.ClockText(after)), true);
+            else if (mark) Announce(Status.TimeText(after), true);
         }
 
-        private static string Delta(int d)
+        private static string Delta(int d, bool creating)
         {
             if (d == 0 || creating) return string.Empty;
             return "(" + (d > 0 ? "+" : string.Empty) + d + ")";
@@ -220,7 +246,7 @@ namespace CWAccess.Game
             foreach (WeaponInfo w in now.Keys) cardsNow.Add(w.mpEquipment);
             foreach (StatsEquipmentBase e in Changes.Added(cardsBefore, cardsNow))
             {
-                Audio.CuePlayer.Play(Audio.Cue.ItemGained);
+                CuePlayer.Play(Cue.ItemGained);
                 parts.Add(Loc.Get("eq_gained", G.Text(e.Name)));
             }
             foreach (KeyValuePair<WeaponInfo, string> kv in now)
@@ -232,11 +258,11 @@ namespace CWAccess.Game
             }
             foreach (StatsEquipmentBase e in Changes.Added(cardsNow, cardsBefore))
             {
-                Audio.CuePlayer.Play(Audio.Cue.ItemLost);
+                CuePlayer.Play(Cue.ItemLost);
                 parts.Add(Loc.Get("eq_lost", G.Text(e.Name)));
             }
             lastEquipment = now;
-            if (parts.Count > 0) Say(TextUtil.Join(parts));
+            if (parts.Count > 0) Announce(TextUtil.Join(parts), Settings.AnnounceEquipment.Value);
         }
 
         /// <summary>The choices on offer as one number, in order (0: none); comparing it builds no text.</summary>
@@ -250,7 +276,10 @@ namespace CWAccess.Game
             return sig;
         }
 
-        /// <summary>Says the choices once they change (and are not empty).</summary>
+        /// <summary>
+        /// Says the choices once they change (and are not empty). They are not written to the game log: they are what
+        /// can be done now, not something that happened, and A says them again.
+        /// </summary>
         private static void SayActions()
         {
             long key = ActionsSignature();
@@ -260,7 +289,7 @@ namespace CWAccess.Game
             // On other screens the board says the choices when it comes back.
             if (!(Nav.Navigator.Context is Board)) return;
             Board.OnActionsChanged();
-            Audio.CuePlayer.Play(Audio.Cue.Choices);
+            CuePlayer.Play(Cue.Choices);
             if (!Settings.AnnounceActions.Value) return;
             Speaker.Queue(Board.ActionsSummary());
         }
