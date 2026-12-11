@@ -28,6 +28,9 @@ namespace CWAccess.Nav
 
             /// <summary>Button name -> name of a label elsewhere on the screen that describes it (read after the button).</summary>
             public Dictionary<string, string> Descriptions = new Dictionary<string, string>();
+
+            /// <summary>Button name -> key of the mod's text said instead of the button's own caption.</summary>
+            public Dictionary<string, string> Captions = new Dictionary<string, string>();
         }
 
         private static readonly Options Default = new Options();
@@ -89,6 +92,8 @@ namespace CWAccess.Nav
                 GameObject target = go;
                 UICheckbox checkbox = box;
                 string own = OwnLabel(go, usedLabels, true);
+                string captionKey;
+                opt.Captions.TryGetValue(go.name, out captionKey);
                 var item = new NavItem
                 {
                     Key = "ctl:" + go.GetInstanceID(),
@@ -105,7 +110,7 @@ namespace CWAccess.Nav
                 }
                 else
                 {
-                    item.Text = () => Loc.Role("role_button", LiveLabel(target, own)) + Disabled(target);
+                    item.Text = () => Loc.Role("role_button", captionKey != null ? Loc.Get(captionKey) : LiveLabel(target, own)) + Disabled(target);
                 }
                 if (descriptions.TryGetValue(go.name, out UILabel desc))
                 {
@@ -177,13 +182,27 @@ namespace CWAccess.Nav
             return false;
         }
 
+        /// <summary>Switched on, shown and not see-through: a text a sighted player can read.</summary>
         public static bool Visible(UIWidget w)
         {
-            if (w == null || !w.enabled || !w.gameObject.activeInHierarchy) return false;
+            if (!UnityObj.Alive(w) || !WidgetOn(w) || !UnityObj.Shown(UnityObj.GameObjectOf(w))) return false;
             return w.alpha > 0.01f;
         }
 
-        private static bool IsNoise(string text)
+        /// <summary>The widget's own switch (Behaviour.enabled). The tests have no such switch: there every widget is on.</summary>
+        private static bool WidgetOn(UIWidget w)
+        {
+            return UnityObj.Fake != null || NativeEnabled(w);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool NativeEnabled(Behaviour b)
+        {
+            return b.enabled;
+        }
+
+        /// <summary>Lone punctuation and the placeholder texts of the game's scene files, which are not read.</summary>
+        internal static bool IsNoise(string text)
         {
             // Lone punctuation and placeholder texts from the scene files.
             if (text.Length == 1 && !char.IsLetterOrDigit(text[0])) return true;
@@ -234,12 +253,14 @@ namespace CWAccess.Nav
             return TextUtil.FromObjectName(go.name);
         }
 
+        /// <summary>A control's name: the mod's own name for the object if it has one, else its caption, else the object's name.</summary>
         public static string Fallback(string label, GameObject go)
         {
-            string named = Loc.TryGet("obj_" + go.name);
+            string objectName = UnityObj.Name(go);
+            string named = objectName != null ? Loc.TryGet("obj_" + objectName) : null;
             if (named != null) return named;
             if (!string.IsNullOrEmpty(label)) return label;
-            return TextUtil.FromObjectName(go.name);
+            return TextUtil.FromObjectName(objectName);
         }
 
         /// <summary>", unavailable" after the name of a greyed-out control.</summary>

@@ -52,9 +52,11 @@ namespace CWAccess.Nav
             return lastContext;
         }
 
-        private static ScreenContext ForScreen(CGameScreen cur)
+        /// <summary>The context of a game screen (the same one each time); null for a missing screen.</summary>
+        internal static ScreenContext ForScreen(CGameScreen cur)
         {
             GameObject root = UnityObj.GameObjectOf(cur);
+            if (!UnityObj.Alive(root)) return null;
             string name = G.CurrentScreenName ?? UnityObj.Name(root);
             string key = name + UnityObj.Id(root);
             switch (name)
@@ -77,6 +79,8 @@ namespace CWAccess.Nav
                     return Get(key, () => new LoadSaveScreen(root));
                 case "Options":
                     return Get(key, () => new OptionsScreen(root));
+                case "SteamError":
+                    return Get(key, () => new SteamErrorScreen(root));
                 default:
                     return Get(key, () => new GenericScreen(name, root));
             }

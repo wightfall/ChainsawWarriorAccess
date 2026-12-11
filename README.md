@@ -207,7 +207,19 @@ question.
 - The time left every 10 minutes of game time (F2 changes how often, or switches it off), and nightfall, which is
   always said, with the time left ("Night has fallen, 30:00 left").
 - The tutorial boxes (always written to the game log too, so L reads the last tip again), screen titles, questions
-  and the end of game result.
+  and the end of game result. The game's question box (quit, overwrite
+  a save, reveal the shop's cards) starts on **No**, so an Enter too many changes nothing; Escape or Backspace also
+  answers No, and afterwards the focus is back on the button that asked.
+- **The end score:** the game shows the score before it adds the time bonus and takes off wounds, venom and
+  radiation. When the final score (the one kept as your best) differs, the mod says it and what changed it.
+- **Saving and loading:** "Game saved in slot 2" (and whether an old save there was replaced), an empty slot that
+  cannot be loaded, and a save that could not be loaded.
+- **Options:** the volumes are said exactly as the screen shows them; Left and Right move them to the next multiple
+  of 5. The third difficulty is called Classic, as in the game's description ("Classic version!"); its button on
+  screen says "hard".
+- Buttons that open a web page (Twitter, Facebook, the Lords of the Night store page) say "opens a web page".
+- When Steam cannot be reached, the game shows only a message: the mod says what to do and adds a **Close the game**
+  button.
 - Every achievement as soon as it is unlocked, with its name and description in the mod's language: those the game
   unlocks (winning on a difficulty, Fisto, Chain of Skulls...) at once, and those Steam unlocks from statistics (kill
   counts, damage taken, endings seen) as soon as Steam has stored them. Each is said once. Progress that Steam shows
@@ -215,7 +227,8 @@ question.
   also written to the game log (L).
 - **The intro comic:** its five scenes are pictures with speech bubbles. The mod describes each scene, with all of
   its captions and dialogue, when it starts (F2: "Describe each intro comic scene when it starts"); the first item of
-  the comic screen repeats the description.
+  the comic screen repeats the description. With the descriptions off, the mod says only how to move through the
+  comic. After the fifth scene it says to press Continue to start the game.
 
 Changes of stats and equipment, the time, nightfall and achievements also go into the game log (L). Switching an
 announcement off in F2 silences only its speech: its sound cue and its line in the log stay.
@@ -226,7 +239,7 @@ The game shows two cards at a time in a carousel. The mod lists **all** cards of
 move with Up/Down, press **I** for the whole card. In the equipment shop, Enter buys a card or puts it back
 (with the reason when the game refuses: not enough points, only one gun, only one heavy weapon, 13 cards at most),
 and Left/Right switch between the tabs (Clothing, Devices, Guns, Hand-to-hand, Heavy weapons, Special).
-On Medium and Hard ("Classic version") difficulty the shop cards are face down, and the mod says only what a sighted
+On Medium and Classic (the "hard" button) difficulty the shop cards are face down, and the mod says only what a sighted
 player can see; on Medium, the **Buy Reveal (2 Points)** button turns them face up.
 When choosing one card (a weapon to shoot with, an item to use, an enemy to fight), Enter chooses at once.
 
