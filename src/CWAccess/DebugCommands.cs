@@ -34,12 +34,12 @@ namespace CWAccess
         /// <summary>
         /// The argument as the command uses it. key: the KeyCode; stat: the new value, of the field's type; skill: an
         /// ESkillType; gamestate: an EGameState; endscreen: an EEndGameType; perf: the seconds (a float); speech: "host"
-        /// or "auto"; shot, achievementsay, achievementprogress, clearachievement: the name or id; sandbox: true for on,
+        /// or "auto"; shot, achievementsay, achievementprogress, clearachievement, setstat: the name or id; sandbox: true for on,
         /// false for off, null to say which; bestscore: the key in meta.dat (EasyScore...). The default when none was given.
         /// </summary>
         public object Value;
 
-        /// <summary>bestscore: the score.</summary>
+        /// <summary>bestscore, setstat: the number.</summary>
         public int Number;
 
         /// <summary>stat: the player's field (PlayerStats).</summary>
@@ -91,6 +91,7 @@ namespace CWAccess
             "steamachievements",
             "clearachievement AchievementId",
             "stats",
+            "setstat StatName value",
             "keybindings",
             "sandbox [on|off]",
             "backupsaves",
@@ -221,6 +222,12 @@ namespace CWAccess
                     return null;
                 case "bestscore":
                     return CheckBestScore(c);
+                case "setstat":
+                    int value;
+                    if (a.Length != 2 || !int.TryParse(a[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out value) || value < 0) return Needs(c);
+                    c.Value = a[0];
+                    c.Number = value;
+                    return null;
                 case "deletesave":
                     int slot;
                     if (a.Length != 1 || !int.TryParse(a[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out slot) || slot < 1 || slot > 3) return Needs(c);
@@ -490,6 +497,9 @@ namespace CWAccess
                     break;
                 case "stats":
                     ListStats();
+                    break;
+                case "setstat":
+                    SetStat((string)c.Value, c.Number);
                     break;
                 case "keybindings":
                     ListKeyBindings();
@@ -882,6 +892,53 @@ namespace CWAccess
                 Log.Info("stat " + name + " = " + (known ? value.ToString(CultureInfo.InvariantCulture) : "(not known to Steam)"));
             }
             Log.Info("stats: done");
+        }
+
+        /// <summary>The game's name of a statistic (StatNames), in any case; null when the game has no such statistic.</summary>
+        internal static string StatName(IEnumerable<Achievement> achievements, string name)
+        {
+            foreach (string s in StatNames(achievements))
+            {
+                if (string.Equals(s, name, StringComparison.OrdinalIgnoreCase)) return s;
+            }
+            return null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetStat(string name, int value)
+        {
+            // Sets one statistic in Steam, for one a test game changed. On purpose, so it is written also with the
+            // sandbox on (straight through Steam, not the game). Steam refuses a value its rules for the statistic do
+            // not allow (one that may only go up, or past its limits): the statistic then stays as it was.
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("setstat: Steam is not running");
+                return;
+            }
+            string found = StatName(CStatsManager.Achievements, name);
+            if (found == null)
+            {
+                Log.Warn("setstat: the game has no statistic " + name + " (\"stats\" lists them)");
+                return;
+            }
+            int old;
+            if (!Steamworks.SteamUserStats.GetStat(found, out old))
+            {
+                Log.Warn("setstat: Steam does not know " + found + " yet; try again in a moment");
+                return;
+            }
+            if (old == value)
+            {
+                Log.Info("setstat: " + found + " is " + value + " already; nothing changed");
+                return;
+            }
+            bool set = Steamworks.SteamUserStats.SetStat(found, value);
+            bool stored = set && Steamworks.SteamUserStats.StoreStats();
+            int now;
+            Steamworks.SteamUserStats.GetStat(found, out now);
+            string line = "setstat: " + found + " " + old + " -> " + now + " (set: " + set + ", sent to Steam: " + stored + ")";
+            if (now == value) Log.Info(line);
+            else Log.Warn(line + "; Steam did not take " + value);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

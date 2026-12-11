@@ -108,6 +108,7 @@ namespace CWAccess.Tests
         [InlineData("achievementprogress ACHIEVEMENT_KILLS_TOTAL")]
         [InlineData("clearachievement ACHIEVEMENT_FISTO")]
         [InlineData("stats")]
+        [InlineData("setstat stat_ending_lose_wounds 0")]
         [InlineData("sandbox on")]
         [InlineData("sandbox off")]
         [InlineData("sandbox")]
