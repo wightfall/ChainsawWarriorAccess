@@ -349,7 +349,8 @@ namespace CWAccess.Installer
         {
             if (gameDir == null)
             {
-                if (options.GameDir != null) Event(SetupText.F("ev_game_arg_wrong", "The folder given with --game does not contain CWSteamPC.exe: {0}", options.GameDir));
+                if (options.GameDir != null && options.GameDir.Length == 0) Event(SetupText.T("ev_game_arg_missing", "--game needs the game's folder after it."));
+                else if (options.GameDir != null) Event(SetupText.F("ev_game_arg_wrong", "The folder given with --game does not contain CWSteamPC.exe: {0}", options.GameDir));
                 Event(SetupText.T("ev_no_game", "Chainsaw Warrior was not found. Press Choose game folder and select the folder that contains CWSteamPC.exe."));
             }
             else
