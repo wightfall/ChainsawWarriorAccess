@@ -101,7 +101,13 @@ exit code: `start /wait CWAccess-Setup.exe --quiet` then `echo %ERRORLEVEL%` in 
 
 Press **F1** on any screen to hear the keys that work there. Nothing opens: the mod works out the keys from what is
 on the screen (a slider, a checkbox, cards, a Back button...). Press **Shift+F1** for the list of every key of the
-mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escape to close).
+mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escape or Backspace, or Shift+F1 again, to
+close).
+
+While the game fades from one screen to the next, a press would land on the screen that is going away. So until the
+new screen is there, the keys that press something (Enter, Space, 1 to 4, F, Escape, Backspace and Shift+E) do
+nothing and the mod says "One moment, the screen is changing."; press the key again when the new screen is announced.
+The mod's own lists (Shift+F1, F2, the equipment list and the game log) work as usual.
 
 ### Everywhere
 
@@ -112,15 +118,17 @@ mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escap
 | Page Up / Page Down | Previous / next group of items (the sections of the Shift+F1 list and of the settings, the pages of the game's Help, the parts of the board, the cards and buttons of card screens, the achievements); in a long list without groups such as the game log, 10 items |
 | Enter | Press the button, choose the card |
 | Space | Press the button; on card pickers only select the card |
+| Enter and 1 to 4 on the number pad | The same as Enter and 1 to 4 |
 | Left / Right arrows | Change a slider or setting; switch the equipment tab |
-| I | Details of the item: everything printed on a card; on a choice of the game board, what it does |
-| Escape or Backspace | Back / cancel; on the game board: pause menu |
-| A letter (menus) | Jump to the next item starting with that letter (when the mod speaks Thai, the game's English name on screen counts too) |
-| F1 / Shift+F1 | Keys of this screen / all keys and sound cues |
-| F2 | Mod settings |
+| I | Details of the focused item: everything printed on a card, what a choice of the game board does, what a sound cue means; an item without details is said again |
+| Escape or Backspace | Back / cancel / close a list; on the game board: pause menu |
+| A letter | Jump to the next item starting with that letter, in every list (when the mod speaks Thai, the game's English name on screen counts too); on the game board only the letters that are not board keys |
+| F1 / Shift+F1 | Keys of this screen / open or close the list of all keys and sound cues |
+| F2 | Open or close the mod settings |
 | F5 | Say where you are again |
-| F12 | Find the screen reader again (after starting or closing NVDA or JAWS) |
+| F12 | Find the screen reader again (after starting or closing NVDA or JAWS) and say which voice speaks ("Speech through NVDA.") |
 | Control | Stop speech |
+| Control+Shift+D | Write what is on the screen to `CWAccess\CWAccess.log`, for a bug report |
 
 The mod's lists (your equipment with E, the game log with L, all keys with Shift+F1, the settings with F2) close with
 Escape or Backspace, or with the key that opened them pressed again. A list opened from another list goes back to that
@@ -171,17 +179,24 @@ question.
 - The room on each new card, and the card when it is turned over.
 - Every dice roll, yours and the enemy's, with the total.
 - The choices available whenever they change.
-- Changes of wounds, endurance, venom, radiation, hand-to-hand, marksmanship, reflexes and equipment points;
-  each stat rolled during character creation.
+- Changes of wounds, endurance, venom, radiation, hand-to-hand, marksmanship, reflexes, skill and equipment points,
+  including the wound, venom or radiation that ends the game; each stat rolled during character creation (always
+  said). The skill is said only once it has been rolled: before that, H and S say it is not rolled yet.
 - Equipment gained or lost (also a second copy of a card you already have), uses left and spare clips.
-- The time left every 10 minutes of game time, and nightfall.
+- The time left every 10 minutes of game time (F2 changes how often, or switches it off), and nightfall, which is
+  always said, with the time left ("Night has fallen, 30:00 left").
 - The tutorial boxes, screen titles, questions and the end of game result.
 - Every achievement as soon as it is unlocked, with its name and description in the mod's language: those the game
   unlocks (winning on a difficulty, Fisto, Chain of Skulls...) at once, and those Steam unlocks from statistics (kill
   counts, damage taken, endings seen) as soon as Steam has stored them. Each is said once. Progress that Steam shows
-  in a pop-up ("Zombie Zapper, 50 of 200") is said too.
+  in a pop-up ("Zombie Zapper, 50 of 200") is said too, once for each new number (F2 can switch it off). Both are
+  also written to the game log (L).
 - **The intro comic:** its five scenes are pictures with speech bubbles. The mod describes each scene, with all of
-  its captions and dialogue, when it starts; the first item of the comic screen repeats the description.
+  its captions and dialogue, when it starts (F2: "Describe each intro comic scene when it starts"); the first item of
+  the comic screen repeats the description.
+
+Changes of stats and equipment, the time, nightfall and achievements also go into the game log (L). Switching an
+announcement off in F2 silences only its speech: its sound cue and its line in the log stay.
 
 ### Cards and equipment
 
@@ -247,8 +262,16 @@ and unselected, the clock, and nightfall. Shift+F1 lists them all; Enter on one 
 Everything is spoken in **English** or **Thai** (ภาษาไทย): the mod, its setup, and the game's own texts (menus,
 choices, every card, equipment, traps, messages, tutorials, help, endings), and the names and descriptions of all
 23 Steam achievements. Only names stay as they are: the people in the credits, the companies, and a few equipment
-names (StunNux, C.A.T.S). Choose the language with **F2** (automatic follows the Windows display language when the mod
-has it). The game's English stays on screen, because its fonts have no other alphabets; only the speech changes.
+names (StunNux, C.A.T.S). Choose the language with **F2**. **Automatic** speaks the Windows display language whenever
+the mod has a file for it, whatever language that is: a file named with the language's code (`sv.txt`), else one for a
+region of it (`pt-BR.txt` for Portuguese), else one whose `# Language:` header names the language in English
+(`# Language: Svenska (Swedish)`); otherwise English. The game's English stays on screen, because its fonts have no other
+alphabets; only the speech changes.
+
+The game's instructions for the mouse ("press on the card-back to turn it over", "press and hold any card to expand it",
+"see top-left") are spoken with the mod's keys instead ("press F to turn the house card over", "press Enter on a card
+to choose it, or I to hear everything printed on it", "T says the time left"), in English, in Thai and in any language
+that has no line of its own for them. The screen keeps the game's text.
 
 **Changes take effect at once:** while a language is in use, saving its file (or `strings.txt`) reloads it in the game
 within 2 seconds, and the game says "Language file reloaded". No restart is needed to try a translation.
@@ -258,13 +281,16 @@ within 2 seconds, and the game says "Language file reloaded". No restart is need
 Two kinds of files, both plain text (`key = text`, `\n` for a line break, `#` for comments, `# Language: Name` header):
 
 - **The mod and its setup:** `CWAccess\Languages\<code>.txt`. Start from **`Languages\template.txt`** (every English
-  text of the mod, and the setup's texts under `[setup]`): copy it to `de.txt`, `es.txt`..., translate the right side,
-  keep `{0}`, `{1}` as they are (a translation with different braces is ignored and English is used).
+  text of the mod, and the setup's texts under `[setup]`): copy it to `de.txt`, `es.txt`... (name it with the
+  language's code, and give its name with the English one in brackets in the header, `# Language: Deutsch (German)`,
+  so that **automatic** finds it), translate the right side, and keep `{0}`, `{1}` as they are (braces are only for
+  them: a line with other ones or a stray `{` or `}` is said in English).
 - **The game's own texts:** `CWAccess\Languages\game\<code>.txt`, with `[keys]` (the game's text keys) and `[texts]`
   (texts on screen that are not in the game's text table). Start from **`Languages\game\template.txt`**: the mod writes
   it on your computer from the game itself (the game's texts are not shipped with the mod), and adds the texts of each
   screen as you visit it. Keep `%words` such as `%name`: the game fills them in. Filled-in parts that are known texts
-  (an enemy's name, the deck number) are translated too.
+  (an enemy's name, the deck number) are translated too. The game's instructions for the mouse are given there in the
+  keyboard wording the mod speaks: translate that.
 
 Every language file is divided into groups, each starting with a line `##### Group name`, so you can search for
 `#####` (or for the group) to jump to the texts you want:
@@ -280,8 +306,17 @@ left out (the enemy's name would be lost). `CWAccess\CWAccess.log` lists the lin
 costs no more than English while you play: it loads in a fraction of a second, and texts already translated are
 remembered, since the screens are read again several times a second.
 
-A personal `CWAccess\strings.txt` in the mod's format replaces single texts of any language and is kept by updates
-(the shipped language files are replaced by updates).
+A personal `CWAccess\strings.txt` (same format, `key = text`) replaces single texts of the mod, in whichever language is
+in use, English too, and is kept by updates (the shipped language files are replaced by updates). It can change:
+
+- any line of `Languages\template.txt` above `[setup]`, for example `hint_turn_card = F turns the card.`;
+- the name of a choice of the game board: `action_` and the game's own name of the choice, as in the template's
+  `actionhelp_` lines, for example `action_AT_Ranged = Fire` for Shoot (otherwise a choice keeps the name on its button).
+
+It cannot change the game's own texts (cards, messages, tutorials: those are in `Languages\game\<code>.txt`) or the
+setup's texts. Its lines follow the same rules, except that a line may leave out a `{0}` it does not want said; a line
+with a stray brace, or with a `{0}` the English text does not have, is said in English and listed in the log. Saving
+it reloads it in the game, like a language file.
 
 ## Building from source
 
@@ -350,7 +385,7 @@ situations, so every part of the game can be checked without waiting for it to c
 | `keybindings` | list key bindings the game itself has on buttons, which would act on keys besides the mod (there are none; changes nothing) |
 | `steamachievements` | list Steam's own achievements of the game with their names and descriptions (changes nothing) |
 | `achievementsay ACHIEVEMENT_WIN_HARD` | say what the mod says when that achievement is unlocked (Steam is not touched) |
-| `achievementprogress ACHIEVEMENT_KILLS_TOTAL` | show Steam's progress pop-up for it (1 of 100; changes nothing), to check that the mod hears and says Steam's reports |
+| `achievementprogress ACHIEVEMENT_KILLS_TOTAL 5` | show Steam's progress pop-up for it (5 of 100, or 1 of 100 without a number; changes nothing), to check that the mod hears and says Steam's reports. The mod says each number once, so give a new number to hear it again |
 | `help` | write every command and what it takes to the log |
 
 Switch `CommandFile` off again afterwards.

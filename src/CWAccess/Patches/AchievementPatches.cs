@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using AurochDigital;
 using CWAccess.Game;
 using CWAccess.Speech;
@@ -64,8 +66,7 @@ namespace CWAccess.Patches
                 string id = callbackResult.m_rgchAchievementName;
                 uint current = callbackResult.m_nCurProgress, max = callbackResult.m_nMaxProgress;
                 Log.Info("Steam stored achievement " + id + " (" + current + " of " + max + ")");
-                if (Achievements.IsUnlock(current, max)) Achievements.Announce(id, "Steam");
-                else if (max > 0 && Settings.AnnounceAchievementProgress.Value) Speaker.Queue(Achievements.Progress(id, current, max));
+                Achievements.Stored(id, current, max);
             }
             catch (Exception e)
             {
@@ -77,12 +78,17 @@ namespace CWAccess.Patches
     internal static class Achievements
     {
         // Achievements already said (or already unlocked when the game set them again) in this session.
-        private static readonly System.Collections.Generic.HashSet<string> said = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> said = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // The progress last said for each achievement. The main menu makes a new Steam listener each time it opens
+        // and the old ones keep listening, so one report of Steam can arrive several times.
+        private static readonly Dictionary<string, uint> progressSaid = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Tests: nothing said yet.</summary>
         internal static void ResetForTests()
         {
             said.Clear();
+            progressSaid.Clear();
         }
 
         /// <summary>True the first time an achievement comes up in this session (the game and Steam both report it).</summary>
@@ -97,11 +103,35 @@ namespace CWAccess.Patches
             return current == 0 && max == 0;
         }
 
+        /// <summary>Steam has stored an achievement: unlocked (no numbers), or progress towards it.</summary>
+        public static void Stored(string id, uint current, uint max)
+        {
+            if (IsUnlock(current, max)) Announce(id, "Steam");
+            else if (max > 0) AnnounceProgress(id, current, max);
+        }
+
+        /// <summary>An unlocked achievement, once: always said (there is no setting for it) and written to the game log.</summary>
         public static void Announce(string id, string source)
         {
             if (!FirstTime(id)) return;
             Log.Info("Achievement unlocked (" + source + "): " + id);
-            Speaker.Queue(Unlocked(id));
+            string text = Unlocked(id);
+            GameLog.Add(text);
+            Speaker.Queue(text);
+        }
+
+        /// <summary>
+        /// Progress towards an achievement, once for each new number: written to the game log, and said when the setting
+        /// Announce achievement progress is on.
+        /// </summary>
+        public static void AnnounceProgress(string id, uint current, uint max)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            if (progressSaid.TryGetValue(id, out uint before) && before == current) return;
+            progressSaid[id] = current;
+            string text = Progress(id, current, max);
+            GameLog.Add(text);
+            if (Settings.AnnounceAchievementProgress.Value) Speaker.Queue(text);
         }
 
         /// <summary>"Achievement progress: name, 50 of 200."</summary>
@@ -128,23 +158,13 @@ namespace CWAccess.Patches
             name = Loc.TryGet("achname_" + id);
             desc = Loc.TryGet("achdesc_" + id);
             if (!string.IsNullOrEmpty(name)) return;
-            try
+            if (!SteamTitle(id, out name, out desc) || string.IsNullOrEmpty(name))
             {
-                if (SteamManager.Initialized)
+                name = null;
+                desc = null;
+                foreach (Achievement a in GameList())
                 {
-                    name = Steamworks.SteamUserStats.GetAchievementDisplayAttribute(id, "name");
-                    desc = Steamworks.SteamUserStats.GetAchievementDisplayAttribute(id, "desc");
-                }
-            }
-            catch (Exception)
-            {
-                // Steam is not running: use the game's texts.
-            }
-            if (string.IsNullOrEmpty(name))
-            {
-                foreach (Achievement a in CStatsManager.Achievements)
-                {
-                    if (!string.Equals(a.ID, id, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (a == null || !string.Equals(a.ID, id, StringComparison.OrdinalIgnoreCase)) continue;
                     name = G.Text(a.Name);
                     desc = G.Text(a.Description);
                     break;
@@ -153,31 +173,83 @@ namespace CWAccess.Patches
             if (string.IsNullOrEmpty(name)) name = NameOf(id);
         }
 
+        /// <summary>The game's own list of achievements; empty before the game has read its data.</summary>
+        private static List<Achievement> GameList()
+        {
+            AchievementData data = R.GetStatic<AchievementData>(typeof(CStatsManager), "mpAchievementData");
+            return data != null && data.Achievements != null ? data.Achievements : new List<Achievement>();
+        }
+
+        /// <summary>Steam's name and description of an achievement, in Steam's language; false without Steam.</summary>
+        private static bool SteamTitle(string id, out string name, out string desc)
+        {
+            name = null;
+            desc = null;
+            try
+            {
+                return NativeSteamTitle(id, out name, out desc);
+            }
+            catch (Exception)
+            {
+                // Steam is not running, or its library is missing (as in the tests): the game's texts are used.
+                return false;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool NativeSteamTitle(string id, out string name, out string desc)
+        {
+            name = null;
+            desc = null;
+            if (!SteamManager.Initialized) return false;
+            name = SteamUserStats.GetAchievementDisplayAttribute(id, "name");
+            desc = SteamUserStats.GetAchievementDisplayAttribute(id, "desc");
+            return true;
+        }
+
         /// <summary>
         /// Every Steam achievement of the game as "name, unlocked/locked. description" (the game's own screen shows only
         /// three; the rest are only in Steam's overlay, which screen readers cannot read). Empty without Steam.
         /// </summary>
-        public static System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, bool>> SteamList()
+        public static List<KeyValuePair<string, bool>> SteamList()
         {
-            var list = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, bool>>();
+            var list = new List<KeyValuePair<string, bool>>();
+            List<KeyValuePair<string, bool>> ids;
             try
             {
-                if (!SteamManager.Initialized) return list;
-                uint n = Steamworks.SteamUserStats.GetNumAchievements();
-                for (uint i = 0; i < n; i++)
-                {
-                    string id = Steamworks.SteamUserStats.GetAchievementName(i);
-                    if (string.IsNullOrEmpty(id)) continue;
-                    Steamworks.SteamUserStats.GetAchievement(id, out bool had);
-                    Title(id, out string name, out string desc);
-                    list.Add(new System.Collections.Generic.KeyValuePair<string, bool>(TextUtil.Join(name, Loc.Get(had ? "ach_unlocked" : "ach_locked"), desc), had));
-                }
+                ids = NativeSteamList();
             }
             catch (Exception e)
             {
                 Log.Warn("Steam achievements: " + e.Message);
+                return list;
             }
+            foreach (KeyValuePair<string, bool> kv in ids) list.Add(new KeyValuePair<string, bool>(Describe(kv.Key, kv.Value), kv.Value));
             return list;
+        }
+
+        /// <summary>One achievement of the Steam list: "name, unlocked. description".</summary>
+        internal static string Describe(string id, bool had)
+        {
+            Title(id, out string name, out string desc);
+            return TextUtil.Join(name, Loc.Get(had ? "ach_unlocked" : "ach_locked"), desc);
+        }
+
+        /// <summary>Steam's achievements of the game (id, unlocked); empty when Steam is not running.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<KeyValuePair<string, bool>> NativeSteamList()
+        {
+            var ids = new List<KeyValuePair<string, bool>>();
+            if (!SteamManager.Initialized) return ids;
+            uint n = SteamUserStats.GetNumAchievements();
+            for (uint i = 0; i < n; i++)
+            {
+                string id = SteamUserStats.GetAchievementName(i);
+                if (string.IsNullOrEmpty(id)) continue;
+                SteamUserStats.GetAchievement(id, out bool had);
+                ids.Add(new KeyValuePair<string, bool>(id, had));
+            }
+            return ids;
         }
 
         /// <summary>"ACHIEVEMENT_WIN_EASY" -> "Win easy", when the game's list does not have the achievement.</summary>
