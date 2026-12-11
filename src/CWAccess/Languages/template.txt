@@ -535,6 +535,7 @@ ev_set_up_again = Chainsaw Warrior Access is set up again. Start the game as usu
 err_set_up_again = Could not set the mod up again: {0}
 ev_set_up_later = The mod stays off in the game until it is set up again: run this program again, or press Install or update.
 err_start = Something went wrong while starting: {0}
+ev_game_arg_missing = --game needs the game's folder after it.
 ev_game_arg_wrong = The folder given with --game does not contain CWSteamPC.exe: {0}
 ev_no_game = Chainsaw Warrior was not found. Press Choose game folder and select the folder that contains CWSteamPC.exe.
 ev_game = Game folder: {0}

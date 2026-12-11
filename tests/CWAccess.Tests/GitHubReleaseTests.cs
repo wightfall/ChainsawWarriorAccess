@@ -1,5 +1,9 @@
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading.Tasks;
 using CWAccess.Installer;
 using Xunit;
 
@@ -116,6 +120,63 @@ namespace CWAccess.Tests
             string path = GitHubClient.DownloadPath(new ReleaseAsset { Name = name });
             Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd('\\'), Path.GetDirectoryName(Path.GetFullPath(path)));
             Assert.EndsWith(ending, path);
+        }
+
+        [Fact]
+        public void ARequestThatStopsAnsweringIsGivenUp()
+        {
+            // A server that takes the connection and then never answers, as a stalled network does.
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            try
+            {
+                int port = ((IPEndPoint)server.LocalEndpoint).Port;
+                using (var wc = new WebClient())
+                {
+                    Task<string> get = wc.DownloadStringTaskAsync("http://127.0.0.1:" + port + "/");
+                    DateTime start = DateTime.UtcNow;
+                    var e = Assert.Throws<AggregateException>(() => GitHubClient.WithStallTimeout(wc, get, TimeSpan.FromMilliseconds(300)).Wait());
+                    Assert.Equal(WebExceptionStatus.Timeout, Assert.IsType<WebException>(e.InnerException).Status);
+                    Assert.True(DateTime.UtcNow - start < TimeSpan.FromSeconds(10));
+                }
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }
+
+        [Fact]
+        public void ARequestThatAnswersIsNotGivenUp()
+        {
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            try
+            {
+                int port = ((IPEndPoint)server.LocalEndpoint).Port;
+                Task answer = Task.Run(() =>
+                {
+                    using (TcpClient c = server.AcceptTcpClient())
+                    {
+                        NetworkStream s = c.GetStream();
+                        var buffer = new byte[4096];
+                        s.Read(buffer, 0, buffer.Length);
+                        byte[] reply = Encoding.ASCII.GetBytes("HTTP/1.0 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+                        s.Write(reply, 0, reply.Length);
+                    }
+                });
+                using (var wc = new WebClient())
+                {
+                    Task<string> get = wc.DownloadStringTaskAsync("http://127.0.0.1:" + port + "/");
+                    GitHubClient.WithStallTimeout(wc, get, TimeSpan.FromSeconds(10)).Wait();
+                    Assert.Equal("ok", get.Result);
+                }
+                answer.Wait();
+            }
+            finally
+            {
+                server.Stop();
+            }
         }
     }
 }
