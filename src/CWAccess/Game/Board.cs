@@ -231,7 +231,8 @@ namespace CWAccess.Game
             if (!G.InGame) return string.Empty;
             CGame g = G.Game;
             if (g.mpCurrentCard == null) return Loc.Get("card_none");
-            if (!FlipCardPatch.Flipped) return TextUtil.Join(CardText.Room(g.mpCurrentCard), Loc.Get("card_face_down"));
+            // A detector item's warning on the face-down card (unit 7) is said with it, as the game shows it there.
+            if (!FlipCardPatch.Flipped) return TextUtil.Join(CardText.Room(g.mpCurrentCard), Loc.Get("card_face_down"), CardText.FaceDownWarning(g));
             StatsCardBase c = g.mpCurrentCombat ?? g.mpCurrentCard;
             var parts = new List<string> { CardText.Room(g.mpCurrentCard), CardText.Full(c, CardText.EscapableNow(g, c)) };
             if (g.mlCurrentCombat != null && g.mlCurrentCombat.Count > 1)
@@ -334,6 +335,8 @@ namespace CWAccess.Game
                     return true;
                 case KeyCode.R:
                     string message = G.MessageText;
+                    // With no message box, the tutorial tip on screen is the message to repeat.
+                    if (message.Length == 0) message = Patches.TutorialBoxPatch.Current ?? string.Empty;
                     Speaker.Say(message.Length > 0 ? message : Loc.Get("no_message"));
                     return true;
                 case KeyCode.A:
