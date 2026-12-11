@@ -176,8 +176,16 @@ question.
 ## What is spoken automatically
 
 - Every message of the game's message box (encounters, rolls needed, results, tutorials).
-- The room on each new card, and the card when it is turned over.
-- Every dice roll, yours and the enemy's, with the total.
+- The room on each new card, and the card when it is turned over: its name and kind, the hand-to-hand rating it
+  prints, whether you can escape from it (Escape is offered from the second round of the fight, and only when the
+  card turned over allows it; a wandering zombie keeps the rule of the card it joins) and its text. An enemy that
+  joins the fight, such as a wandering zombie, is said the same way. The card the game sets and reshuffles at once
+  when you escape the building is not said.
+- The warning a carried Sonic Amplifier, Heat Detector or Geiger Counter gives about the face-down card, which the
+  game shows only as a picture: "Sonic Amplifier warning: use it before you turn over the card". It is always said.
+- Every dice roll the game shows, yours and the enemy's: each die and the total ("Dice: 2 and 5, total 7."), what a
+  bonus makes of it ("Dice: 4. Plus 18 makes 22.") and, when the best of several tries counts, each try and the
+  best ("Rolls: 2, 6 and 1, best 6. Plus 6 makes 12.").
 - The choices available whenever they change.
 - Changes of wounds, endurance, venom, radiation, hand-to-hand, marksmanship, reflexes, skill and equipment points,
   including the wound, venom or radiation that ends the game; each stat rolled during character creation (always
@@ -185,7 +193,8 @@ question.
 - Equipment gained or lost (also a second copy of a card you already have), uses left and spare clips.
 - The time left every 10 minutes of game time (F2 changes how often, or switches it off), and nightfall, which is
   always said, with the time left ("Night has fallen, 30:00 left").
-- The tutorial boxes, screen titles, questions and the end of game result.
+- The tutorial boxes (always written to the game log too, so L reads the last tip again), screen titles, questions
+  and the end of game result.
 - Every achievement as soon as it is unlocked, with its name and description in the mod's language: those the game
   unlocks (winning on a difficulty, Fisto, Chain of Skulls...) at once, and those Steam unlocks from statistics (kill
   counts, damage taken, endings seen) as soon as Steam has stored them. Each is said once. Progress that Steam shows

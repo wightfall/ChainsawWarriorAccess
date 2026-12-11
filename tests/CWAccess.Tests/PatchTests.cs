@@ -140,7 +140,7 @@ namespace CWAccess.Tests
             TakeSpeech();
             houseCard.mpStatsCard = ghoul;
             FlipCardPatch.Postfix(game);
-            string full = "Ghoul, mutant. Hand-to-hand rating 5. You can escape from it after the first round of hand-to-hand. Ghouls fight to the death.";
+            string full = "Ghoul, mutant. Hand-to-hand rating 5. You can escape from it after the first round of the fight. Ghouls fight to the death.";
             Assert.True(FlipCardPatch.Flipped);
             Assert.Equal(new[] { full }, Spoken);
             Assert.Equal(full, GameLog.Entries.Last());
@@ -201,7 +201,7 @@ namespace CWAccess.Tests
             SetCard(Ghoul());
             TakeSpeech();
             HouseCardPatch.Postfix(houseCard, Zombie(), true);
-            Assert.Contains("You can escape from it after the first round of hand-to-hand", LastSpoken);
+            Assert.Contains("You can escape from it after the first round of the fight", LastSpoken);
         }
 
         /// <summary>
