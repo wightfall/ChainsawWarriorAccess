@@ -99,7 +99,7 @@ namespace CWAccess.Game
             if (!G.InGame) return Loc.Get("not_in_game");
             CGame g = G.Game;
             return TextUtil.Join(Wounds(), Endurance(), Fighting(), Skill(), TimeText(g.GameTime), Points(),
-                Loc.Get("difficulty_" + g.Difficulty));
+                Loc.Get("status_difficulty", Loc.Get("difficulty_" + g.Difficulty)));
         }
     }
 }
