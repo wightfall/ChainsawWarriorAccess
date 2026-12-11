@@ -106,9 +106,15 @@ namespace CWAccess.Tests
         [InlineData("steamachievements")]
         [InlineData("achievementsay ACHIEVEMENT_WIN_HARD")]
         [InlineData("achievementprogress ACHIEVEMENT_KILLS_TOTAL")]
+        [InlineData("clearachievement ACHIEVEMENT_FISTO")]
+        [InlineData("stats")]
+        [InlineData("sandbox on")]
+        [InlineData("sandbox off")]
+        [InlineData("sandbox")]
         [InlineData("backupsaves")]
         [InlineData("deletesave 3")]
         [InlineData("restoresaves")]
+        [InlineData("bestscore easy 0")]
         [InlineData("help")]
         public void EveryCommandTheScriptsUseIsUnderstood(string line)
         {

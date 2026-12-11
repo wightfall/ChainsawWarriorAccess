@@ -412,7 +412,9 @@ line; it looks five times a second and removes the file once read) and keep runn
 to `CWAccess\CWAccess.log` after `[cmd]`; a line that cannot be run is followed by a `[Warn]` line that says why (an
 unknown command, a key, field, game state or number that does not exist, no game in progress). Commands, keys, fields
 and names of the game's states may be written in any case. Besides keys there are commands that set up rare
-situations, so every part of the game can be checked without waiting for it to come up:
+situations, so every part of the game can be checked without waiting for it to come up. The game runs on the
+player's own Steam account, so start each test with `sandbox on`: test games then leave the player's achievements,
+statistics, leaderboard scores, saves and best scores as they were.
 
 | Command | Effect |
 |---------|--------|
@@ -438,11 +440,15 @@ situations, so every part of the game can be checked without waiting for it to c
 | `achievements` | list the game's achievements, which are unlocked, and what the mod says for each (changes nothing) |
 | `keybindings` | list key bindings the game itself has on buttons, which would act on keys besides the mod (there are none; changes nothing) |
 | `steamachievements` | list Steam's own achievements of the game with their names and descriptions (changes nothing) |
+| `clearachievement ACHIEVEMENT_FISTO` | lock that achievement again in Steam, for one a test unlocked (`achievements` lists which are unlocked) |
+| `stats` | write each statistic the game keeps in Steam (kills of each enemy, damage taken, each ending, endings seen) to the log (changes nothing), to compare before and after a test |
 | `achievementsay ACHIEVEMENT_WIN_HARD` | say what the mod says when that achievement is unlocked (Steam is not touched) |
 | `achievementprogress ACHIEVEMENT_KILLS_TOTAL 5` | show Steam's progress pop-up for it (5 of 100, or 1 of 100 without a number; changes nothing), to check that the mod hears and says Steam's reports. The mod says each number once, so give a new number to hear it again |
+| `sandbox on`, `sandbox off`, `sandbox` | keep the game's own writes to the player's Steam account back while testing, or let them through again (`sandbox` alone says which). Kept back: achievements, statistics, leaderboard scores and the files in Steam Cloud (the saves, and the best scores in `meta.dat`). Saving then does nothing, and a game that ends still shows its end screen. Each write kept back is logged after `sandbox: kept from Steam:`. Off whenever the game starts, and turned on only when every way the game writes to Steam is patched. `deletesave`, `restoresaves`, `bestscore` and `clearachievement` still write, on purpose |
 | `backupsaves` | copy the game's save files (the three slots and `meta.dat`) from Steam Cloud, byte for byte, into a new folder in `CWAccess\saves-backup` named by the time (changes nothing; an older backup is never touched) |
 | `deletesave 3` | delete save slot 3 with the game's own deletion, from Steam Cloud too (the game has no button for it); "Continue" no longer points at it. For testing saving into an empty slot and loading an empty one |
 | `restoresaves` | put the save files of the newest `backupsaves` back into Steam Cloud, checking each, and delete a save that backup does not have. Run it after a test that saved over or deleted a slot |
+| `bestscore easy 0` | set a best score (`easy`, `medium` or `hard`, as the Achievements screen names them) in `meta.dat` in Steam Cloud, for one a test game changed; the rest of the file stays as it was |
 | `help` | write every command and what it takes to the log |
 
 Switch `CommandFile` off again afterwards.
