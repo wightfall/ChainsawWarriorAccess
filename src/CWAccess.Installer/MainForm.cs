@@ -108,6 +108,8 @@ namespace CWAccess.Installer
             CancelButton = closeButton;
 
             Controls.AddRange(new Control[] { languageLabel, languageBox, useLanguageCheck, startGameCheck, eventsLabel, events, progress });
+            // Last of all: the label the events are read out through (StatusBox.Live).
+            Controls.Add(events.Live);
             // The names are the controls' automation ids, which tests and UI Automation tools find them by.
             languageLabel.Name = "languageLabel";
             languageBox.Name = "languageBox";
@@ -115,6 +117,7 @@ namespace CWAccess.Installer
             startGameCheck.Name = "startGameCheck";
             eventsLabel.Name = "eventsLabel";
             events.Name = "events";
+            events.Live.Name = "eventsLive";
             progress.Name = "progress";
             installButton.Name = "installButton";
             checkButton.Name = "checkButton";

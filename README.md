@@ -170,8 +170,8 @@ say "Not in a game."
 ### Setup window
 
 `CWAccess-Setup.exe` is a standard Windows window. The focus starts in the **Events** box. Each new event is read out
-as it happens (on Windows 10 version 1709 or later), and your place in the box stays where you left it, so you can
-read the events again with the arrow keys at your own pace.
+as it happens while the setup window is in front (events that come together are read together), and your place in the
+box stays where you left it, so you can read the events again with the arrow keys at your own pace.
 
 | Key | Action |
 |-----|--------|
