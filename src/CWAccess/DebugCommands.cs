@@ -86,6 +86,9 @@ namespace CWAccess
             "achievementprogress [AchievementId] [1-99]",
             "steamachievements",
             "keybindings",
+            "backupsaves",
+            "deletesave 1-3",
+            "restoresaves",
             "help",
         };
 
@@ -195,8 +198,15 @@ namespace CWAccess
                 case "achievements":
                 case "steamachievements":
                 case "keybindings":
+                case "backupsaves":
+                case "restoresaves":
                 case "help":
                     return a.Length == 0 ? null : c.Name + ": takes nothing after it (" + c.Text + ")";
+                case "deletesave":
+                    int slot;
+                    if (a.Length != 1 || !int.TryParse(a[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out slot) || slot < 1 || slot > 3) return Needs(c);
+                    c.Value = slot;
+                    return null;
                 case "say":
                 case "dumpgo":
                 case "card":
@@ -436,6 +446,15 @@ namespace CWAccess
                 case "keybindings":
                     ListKeyBindings();
                     break;
+                case "backupsaves":
+                    BackupSaves();
+                    break;
+                case "deletesave":
+                    DeleteSave((int)c.Value);
+                    break;
+                case "restoresaves":
+                    RestoreSaves();
+                    break;
             }
         }
 
@@ -597,6 +616,127 @@ namespace CWAccess
                 Log.Info("buttonkeys " + k.gameObject.name + " in " + (k.transform.root != null ? k.transform.root.name : "?"));
             }
             Log.Info("keybindings: done");
+        }
+
+        /// <summary>The game's save files in Steam Cloud (CSaveManager through CSavesSteam): the three slots and the meta file.</summary>
+        private static readonly string[] SaveFiles = { "meta.dat", "save1.dat", "save2.dat", "save3.dat" };
+
+        /// <summary>Where backupsaves puts each backup, in a folder of its own named by the time (yyyyMMdd-HHmmss).</summary>
+        private static string SaveBackupRoot => Path.Combine(Entry.ModDir, "saves-backup");
+
+        /// <summary>The newest backup's folder, or null when there is none.</summary>
+        internal static string NewestSaveBackup(string root)
+        {
+            if (!Directory.Exists(root)) return null;
+            string newest = null;
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                string name = Path.GetFileName(dir);
+                if (IsBackupName(name) && (newest == null || string.CompareOrdinal(name, Path.GetFileName(newest)) > 0)) newest = dir;
+            }
+            return newest;
+        }
+
+        private static bool IsBackupName(string name)
+        {
+            if (name.Length != 15 || name[8] != '-') return false;
+            for (int i = 0; i < name.Length; i++) if (i != 8 && (name[i] < '0' || name[i] > '9')) return false;
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void BackupSaves()
+        {
+            // Read only in Steam Cloud: copies the save files, byte for byte, so that restoresaves can put them back after
+            // a test has saved over a slot or deleted one. A file missing from Steam Cloud is missing from the backup.
+            // Each backup goes into a new folder, so a backup made after a slot was deleted never replaces an older one.
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("backupsaves: Steam is not running");
+                return;
+            }
+            string dir = Path.Combine(SaveBackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+            if (Directory.Exists(dir))
+            {
+                Log.Warn("backupsaves: " + dir + " exists already; wait a second and try again");
+                return;
+            }
+            Directory.CreateDirectory(dir);
+            foreach (string name in SaveFiles)
+            {
+                string file = Path.Combine(dir, name);
+                int size = Steamworks.SteamRemoteStorage.FileExists(name) ? Steamworks.SteamRemoteStorage.GetFileSize(name) : 0;
+                if (size <= 0)
+                {
+                    Log.Info("backupsaves: " + name + " is not in Steam Cloud");
+                    continue;
+                }
+                var data = new byte[size];
+                int read = Steamworks.SteamRemoteStorage.FileRead(name, data, size);
+                if (read != size)
+                {
+                    Log.Warn("backupsaves: could not read " + name + " (" + read + " of " + size + " bytes); the backup is incomplete");
+                    continue;
+                }
+                File.WriteAllBytes(file, data);
+                Log.Info("backupsaves: " + name + ", " + size + " bytes");
+            }
+            Log.Info("backupsaves: done, in " + dir);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void DeleteSave(int slot)
+        {
+            // The game's own deletion (nothing in the game calls it): Steam Cloud forgets the slot, and "Continue" no
+            // longer points at it.
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("deletesave: Steam is not running");
+                return;
+            }
+            bool had = CSaveManager.SaveExists(slot);
+            CSaveManager.DeleteSlot(slot);
+            Log.Info("deletesave: slot " + slot + (had ? " deleted" : " was empty") + "; it exists now: " + CSaveManager.SaveExists(slot));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RestoreSaves()
+        {
+            // Puts Steam Cloud back as the newest backupsaves found it: each file of the backup is written back and read
+            // again to check it, and a save file the backup does not have is deleted. Nothing happens without a backup.
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("restoresaves: Steam is not running");
+                return;
+            }
+            string dir = NewestSaveBackup(SaveBackupRoot);
+            if (dir == null)
+            {
+                Log.Warn("restoresaves: no backup in " + SaveBackupRoot + " (run backupsaves first)");
+                return;
+            }
+            Log.Info("restoresaves: from " + dir);
+            foreach (string name in SaveFiles)
+            {
+                string file = Path.Combine(dir, name);
+                if (!File.Exists(file))
+                {
+                    if (Steamworks.SteamRemoteStorage.FileExists(name))
+                    {
+                        Log.Info("restoresaves: " + name + " deleted (not in the backup): " + Steamworks.SteamRemoteStorage.FileDelete(name));
+                    }
+                    continue;
+                }
+                byte[] data = File.ReadAllBytes(file);
+                bool written = Steamworks.SteamRemoteStorage.FileWrite(name, data, data.Length);
+                var check = new byte[data.Length];
+                bool same = written && Steamworks.SteamRemoteStorage.GetFileSize(name) == data.Length
+                            && Steamworks.SteamRemoteStorage.FileRead(name, check, data.Length) == data.Length;
+                for (int i = 0; same && i < data.Length; i++) same = check[i] == data[i];
+                if (same) Log.Info("restoresaves: " + name + ", " + data.Length + " bytes, the same as the backup");
+                else Log.Warn("restoresaves: " + name + " could not be put back (written: " + written + ")");
+            }
+            Log.Info("restoresaves: done; the game reads the saves again when the main menu opens");
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

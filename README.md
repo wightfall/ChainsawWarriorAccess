@@ -440,6 +440,9 @@ situations, so every part of the game can be checked without waiting for it to c
 | `steamachievements` | list Steam's own achievements of the game with their names and descriptions (changes nothing) |
 | `achievementsay ACHIEVEMENT_WIN_HARD` | say what the mod says when that achievement is unlocked (Steam is not touched) |
 | `achievementprogress ACHIEVEMENT_KILLS_TOTAL 5` | show Steam's progress pop-up for it (5 of 100, or 1 of 100 without a number; changes nothing), to check that the mod hears and says Steam's reports. The mod says each number once, so give a new number to hear it again |
+| `backupsaves` | copy the game's save files (the three slots and `meta.dat`) from Steam Cloud, byte for byte, into a new folder in `CWAccess\saves-backup` named by the time (changes nothing; an older backup is never touched) |
+| `deletesave 3` | delete save slot 3 with the game's own deletion, from Steam Cloud too (the game has no button for it); "Continue" no longer points at it. For testing saving into an empty slot and loading an empty one |
+| `restoresaves` | put the save files of the newest `backupsaves` back into Steam Cloud, checking each, and delete a save that backup does not have. Run it after a test that saved over or deleted a slot |
 | `help` | write every command and what it takes to the log |
 
 Switch `CommandFile` off again afterwards.
