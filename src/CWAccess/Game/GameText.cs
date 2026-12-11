@@ -70,7 +70,7 @@ namespace CWAccess.Game
             ["EquipmentSelect_Default"] = "Press I on a card to hear everything printed on it, also whether the item is electric and whether it is C.A.T.S compatible.",
             ["EquipmentSelect_SelectClip"] = "Select item to assign spare Clip to.\nPress Enter on a card to choose it, or I to hear everything printed on it.",
             ["EquipmentSelect_SelectRefill"] = "Select item for refill.\nPress Enter on a card to choose it, or I to hear everything printed on it.",
-            ["EquipmentSelect_Discard"] = "Select an Item to discard.\nPress Enter on a card to choose it, or I to hear everything printed on it.",
+            ["EquipmentSelect_Discard"] = "Select an Item to discard.\nPress Enter twice on a card to discard it, or I to hear everything printed on it.",
             ["EquipmentSelect_PointsInformation"] = "Left and Right arrows switch between item types. You are only allowed 1 Gun & Hvy Weapon.\nPress Enter on items to select them or put them back. Stats show hit power & lower is better!",
             ["EquipmentSelect_SelectItemText"] = "Select item.\nPress Enter on a card to choose it, or I to hear everything printed on it.",
             ["EquipmentSelect_SelectWeaponText"] = "Select weapon.\nPress Enter on a card to choose it, or I to hear everything printed on it.",

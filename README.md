@@ -116,7 +116,7 @@ The mod's own lists (Shift+F1, F2, the equipment list and the game log) work as 
 | Up / Down arrows, Tab / Shift+Tab | Move through the items of the screen (hold an arrow to keep moving) |
 | Home / End | First / last item |
 | Page Up / Page Down | Previous / next group of items (the sections of the Shift+F1 list and of the settings, the pages of the game's Help, the parts of the board, the cards and buttons of card screens, the achievements); in a long list without groups such as the game log, 10 items |
-| Enter | Press the button, choose the card |
+| Enter | Press the button, choose the card (discarding an item, and leaving the Remote Camera's cards, take a second Enter on the same card) |
 | Space | Press the button; on card pickers only select the card |
 | Enter and 1 to 4 on the number pad | The same as Enter and 1 to 4 |
 | Left / Right arrows | Change a slider or setting; switch the equipment tab |
