@@ -385,7 +385,7 @@ situations, so every part of the game can be checked without waiting for it to c
 | `keybindings` | list key bindings the game itself has on buttons, which would act on keys besides the mod (there are none; changes nothing) |
 | `steamachievements` | list Steam's own achievements of the game with their names and descriptions (changes nothing) |
 | `achievementsay ACHIEVEMENT_WIN_HARD` | say what the mod says when that achievement is unlocked (Steam is not touched) |
-| `achievementprogress ACHIEVEMENT_KILLS_TOTAL` | show Steam's progress pop-up for it (1 of 100; changes nothing), to check that the mod hears and says Steam's reports |
+| `achievementprogress ACHIEVEMENT_KILLS_TOTAL 5` | show Steam's progress pop-up for it (5 of 100, or 1 of 100 without a number; changes nothing), to check that the mod hears and says Steam's reports. The mod says each number once, so give a new number to hear it again |
 | `help` | write every command and what it takes to the log |
 
 Switch `CommandFile` off again afterwards.

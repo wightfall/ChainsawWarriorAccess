@@ -227,6 +227,10 @@ namespace CWAccess.Tests
             Assert.Equal("host", Parsed("speech HOST").Value);
             Assert.Equal("ACHIEVEMENT_WIN_HARD", Parsed("achievementsay").Value);
             Assert.Equal("ACHIEVEMENT_KILLS_TOTAL", Parsed("achievementprogress").Value);
+            Assert.Equal(1, Parsed("achievementprogress").Progress);
+            Assert.Equal(42, Parsed("achievementprogress ACHIEVEMENT_KILLS_TOTAL 42").Progress);
+            Assert.Contains("achievementprogress [AchievementId] [1-99]", Refused("achievementprogress ACHIEVEMENT_KILLS_TOTAL 100"));
+            Assert.Contains("achievementprogress [AchievementId] [1-99]", Refused("achievementprogress ACHIEVEMENT_KILLS_TOTAL x"));
             Assert.Contains("speech [host|auto]", Refused("speech loud"));
             Assert.Contains("achievementsay [AchievementId]", Refused("achievementsay A B"));
         }
