@@ -138,7 +138,11 @@ list when it closes, and the screen or list underneath keeps the item you were o
 
 | Key | Action |
 |-----|--------|
-| 1 to 4 | Use choice 1 to 4 (Shoot, Hand-to-hand, Escape, Next...) |
+| Up / Down arrows, Tab / Shift+Tab | Move through the message, the choices, the card, the status and the buttons |
+| Home / End | First / last item (the message, the pause menu) |
+| Page Up / Page Down | Previous / next part of the board: message, choices, card, status, buttons |
+| Enter or Space | Use the focused choice or button |
+| 1 to 4 | Use choice 1 to 4 (Shoot, Hand-to-hand, Escape, Next card...), also on the number pad |
 | F | Turn over the house card |
 | A | Say the available choices |
 | R | Repeat the last message |
@@ -150,9 +154,18 @@ list when it closes, and the screen or list underneath keeps the item you were o
 | N | Which deck and card you are on, cards left to escape the building |
 | D | Last dice roll |
 | P | Equipment points |
-| E | List your equipment (Up/Down, I for the whole card, Escape to close) |
+| E | List your equipment (Up/Down, I for the whole card; Escape or Backspace, or E again, to close) |
 | Shift+E | Open the game's equipment card screen |
-| L | Game log: everything that happened, newest last |
+| L | Game log: everything that happened, newest last (Escape or Backspace, or L again, to close) |
+| I | What the focused choice does; on the card, the whole card |
+| Another letter | Jump to the next item starting with it |
+| Escape or Backspace | Pause menu |
+
+The choices are said by what they do: where the game shows the same button text for different choices ("Next",
+"Use Item", "Roll") or an unclear one ("HtH"), the mod gives each its own name, such as "Next card", "Use item on the
+trap", "Roll Reflexes" or "Hand-to-hand"; "Next" on a trap is "Face the trap". I on a choice explains what it does,
+what it costs and what can go wrong. Outside a game (while a game is being made or has just ended), the board's keys
+say "Not in a game."
 
 ### Setup window
 
@@ -176,8 +189,16 @@ question.
 ## What is spoken automatically
 
 - Every message of the game's message box (encounters, rolls needed, results, tutorials).
-- The room on each new card, and the card when it is turned over.
-- Every dice roll, yours and the enemy's, with the total.
+- The room on each new card, and the card when it is turned over: its name and kind, the hand-to-hand rating it
+  prints, whether you can escape from it (Escape is offered from the second round of the fight, and only when the
+  card turned over allows it; a wandering zombie keeps the rule of the card it joins) and its text. An enemy that
+  joins the fight, such as a wandering zombie, is said the same way. The card the game sets and reshuffles at once
+  when you escape the building is not said.
+- The warning a carried Sonic Amplifier, Heat Detector or Geiger Counter gives about the face-down card, which the
+  game shows only as a picture: "Sonic Amplifier warning: use it before you turn over the card". It is always said.
+- Every dice roll the game shows, yours and the enemy's: each die and the total ("Dice: 2 and 5, total 7."), what a
+  bonus makes of it ("Dice: 4. Plus 18 makes 22.") and, when the best of several tries counts, each try and the
+  best ("Rolls: 2, 6 and 1, best 6. Plus 6 makes 12.").
 - The choices available whenever they change.
 - Changes of wounds, endurance, venom, radiation, hand-to-hand, marksmanship, reflexes, skill and equipment points,
   including the wound, venom or radiation that ends the game; each stat rolled during character creation (always
@@ -185,7 +206,20 @@ question.
 - Equipment gained or lost (also a second copy of a card you already have), uses left and spare clips.
 - The time left every 10 minutes of game time (F2 changes how often, or switches it off), and nightfall, which is
   always said, with the time left ("Night has fallen, 30:00 left").
-- The tutorial boxes, screen titles, questions and the end of game result.
+- The tutorial boxes (always written to the game log too, so L reads the last tip again), screen titles, questions
+  and the end of game result. The game's question box (quit, overwrite
+  a save, reveal the shop's cards) starts on **No**, so an Enter too many changes nothing; Escape or Backspace also
+  answers No, and afterwards the focus is back on the button that asked.
+- **The end score:** the game shows the score before it adds the time bonus and takes off wounds, venom and
+  radiation. When the final score (the one kept as your best) differs, the mod says it and what changed it.
+- **Saving and loading:** "Game saved in slot 2" (and whether an old save there was replaced), an empty slot that
+  cannot be loaded, and a save that could not be loaded.
+- **Options:** the volumes are said exactly as the screen shows them; Left and Right move them to the next multiple
+  of 5. The third difficulty is called Classic, as in the game's description ("Classic version!"); its button on
+  screen says "hard".
+- Buttons that open a web page (Twitter, Facebook, the Lords of the Night store page) say "opens a web page".
+- When Steam cannot be reached, the game shows only a message: the mod says what to do and adds a **Close the game**
+  button.
 - Every achievement as soon as it is unlocked, with its name and description in the mod's language: those the game
   unlocks (winning on a difficulty, Fisto, Chain of Skulls...) at once, and those Steam unlocks from statistics (kill
   counts, damage taken, endings seen) as soon as Steam has stored them. Each is said once. Progress that Steam shows
@@ -193,7 +227,8 @@ question.
   also written to the game log (L).
 - **The intro comic:** its five scenes are pictures with speech bubbles. The mod describes each scene, with all of
   its captions and dialogue, when it starts (F2: "Describe each intro comic scene when it starts"); the first item of
-  the comic screen repeats the description.
+  the comic screen repeats the description. With the descriptions off, the mod says only how to move through the
+  comic. After the fifth scene it says to press Continue to start the game.
 
 Changes of stats and equipment, the time, nightfall and achievements also go into the game log (L). Switching an
 announcement off in F2 silences only its speech: its sound cue and its line in the log stay.
@@ -208,8 +243,8 @@ screen you are on.
 - **The equipment shop:** Enter or Space buys a card or puts it back. When the game refuses, the mod plays the
   unavailable sound and says why: not enough points, only one gun, only one heavy weapon, 13 cards at most, or special
   cards, which cannot be bought. Left/Right switch between the tabs (Clothing, Devices, Guns, Hand-to-hand, Heavy
-  weapons, Special), and **P** says the points and items left. On Medium and Hard ("Classic version") difficulty the
-  shop cards are face down, and the mod says only what a sighted player can see; on Medium, the **Buy Reveal (2
+  weapons, Special), and **P** says the points and items left. On Medium and Classic (the "hard" button) difficulty
+  the shop cards are face down, and the mod says only what a sighted player can see; on Medium, the **Buy Reveal (2
   Points)** button turns them face up.
 - **A dump:** only the dump's kind of card is offered. Enter or Space takes a card or puts it back, then press
   Continue; Left/Right say that only this kind can be taken, P says the items left.
