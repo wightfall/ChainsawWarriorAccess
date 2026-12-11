@@ -171,17 +171,24 @@ question.
 - The room on each new card, and the card when it is turned over.
 - Every dice roll, yours and the enemy's, with the total.
 - The choices available whenever they change.
-- Changes of wounds, endurance, venom, radiation, hand-to-hand, marksmanship, reflexes and equipment points;
-  each stat rolled during character creation.
+- Changes of wounds, endurance, venom, radiation, hand-to-hand, marksmanship, reflexes, skill and equipment points,
+  including the wound, venom or radiation that ends the game; each stat rolled during character creation (always
+  said). The skill is said only once it has been rolled: before that, H and S say it is not rolled yet.
 - Equipment gained or lost (also a second copy of a card you already have), uses left and spare clips.
-- The time left every 10 minutes of game time, and nightfall.
+- The time left every 10 minutes of game time (F2 changes how often, or switches it off), and nightfall, which is
+  always said, with the time left ("Night has fallen, 30:00 left").
 - The tutorial boxes, screen titles, questions and the end of game result.
 - Every achievement as soon as it is unlocked, with its name and description in the mod's language: those the game
   unlocks (winning on a difficulty, Fisto, Chain of Skulls...) at once, and those Steam unlocks from statistics (kill
   counts, damage taken, endings seen) as soon as Steam has stored them. Each is said once. Progress that Steam shows
-  in a pop-up ("Zombie Zapper, 50 of 200") is said too.
+  in a pop-up ("Zombie Zapper, 50 of 200") is said too, once for each new number (F2 can switch it off). Both are
+  also written to the game log (L).
 - **The intro comic:** its five scenes are pictures with speech bubbles. The mod describes each scene, with all of
-  its captions and dialogue, when it starts; the first item of the comic screen repeats the description.
+  its captions and dialogue, when it starts (F2: "Describe each intro comic scene when it starts"); the first item of
+  the comic screen repeats the description.
+
+Changes of stats and equipment, the time, nightfall and achievements also go into the game log (L). Switching an
+announcement off in F2 silences only its speech: its sound cue and its line in the log stay.
 
 ### Cards and equipment
 
