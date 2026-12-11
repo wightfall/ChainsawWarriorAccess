@@ -84,6 +84,36 @@ namespace CWAccess.Tests
             Assert.Equal("ctl:continue", keys.Last());
         }
 
+        /// <summary>
+        /// After the game's question box over the shop (Buy Reveal) closes with No, the focus is back on Buy Reveal; after
+        /// Yes the button is gone and the focus starts on the first card.
+        /// </summary>
+        [Fact]
+        public void TheFocusComesBackToBuyRevealAfterItsQuestion()
+        {
+            game.mpPlayer.mbRevealed = true;
+            EquipmentBuyScreen screen = Shop(true, false, Item("Item_Laser_Name", "D"));
+            screen.ButtonsForTests = () => new List<NavItem>
+            {
+                NavItem.Button("ctl:reveal", () => "Buy Reveal (2 Points), button", () => { }),
+                NavItem.Button("ctl:continue", () => "Continue, button", () => { }),
+            };
+            Navigator.SetContext(screen, announce: false);
+            Assert.Equal("cardItem_Laser_Name", Navigator.Focused.Key);
+            Navigator.FocusIndex(Navigator.Items.ToList().FindIndex(i => i.Key == "ctl:reveal"), speak: false);
+            // The question box is current for a while; when it closes it tells the screen under it (ConfirmDialog.OnLeave).
+            Navigator.SetContext(null, announce: false);
+            screen.BackFromQuestion();
+            Navigator.SetContext(screen, announce: false);
+            Assert.Equal("ctl:reveal", Navigator.Focused.Key);
+
+            Navigator.SetContext(null, announce: false);
+            screen.BackFromQuestion();
+            screen.ButtonsForTests = () => new List<NavItem> { NavItem.Button("ctl:continue", () => "Continue, button", () => { }) };
+            Navigator.SetContext(screen, announce: false);
+            Assert.Equal("cardItem_Laser_Name", Navigator.Focused.Key);
+        }
+
         /// <summary>A card the player cannot afford: the Unavailable cue and the reason; nothing is selected.</summary>
         [Fact]
         public void ACardTooDearIsRefusedWithTheReason()
