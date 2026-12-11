@@ -50,6 +50,7 @@ no_dice_yet = No dice rolled yet.
 no_message = No message.
 not_in_game = Not in a game.
 hint_continue = Press Continue to confirm.
+status_difficulty = Difficulty: {0}
 role_button_plain = {0}
 role_checkbox_plain = {0}, {1}
 role_radio_plain = {0}, {1}

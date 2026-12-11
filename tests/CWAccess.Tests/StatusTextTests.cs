@@ -124,7 +124,7 @@ namespace CWAccess.Tests
         public void TheSummaryHasEverythingAndTheDifficulty()
         {
             Playing();
-            Assert.Equal("Wounds 9 of 12. Endurance 20, venom 2, radiation 0. Hand-to-hand 10. Marksmanship +1. Reflexes 9. Skill: Climbing. 30:30 left. Equipment points 3. Medium",
+            Assert.Equal("Wounds 9 of 12. Endurance 20, venom 2, radiation 0. Hand-to-hand 10. Marksmanship +1. Reflexes 9. Skill: Climbing. 30:30 left. Equipment points 3. Difficulty: Medium",
                 Status.Summary());
         }
 

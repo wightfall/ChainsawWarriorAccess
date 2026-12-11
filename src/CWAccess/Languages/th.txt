@@ -47,6 +47,7 @@ no_dice_yet = ยังไม่ได้ทอยลูกเต๋า
 no_message = ไม่มีข้อความ
 not_in_game = ไม่ได้อยู่ในเกม
 hint_continue = กดปุ่ม Continue เพื่อยืนยัน
+status_difficulty = ระดับความยาก: {0}
 role_button_plain = {0}
 role_checkbox_plain = {0}, {1}
 role_radio_plain = {0}, {1}

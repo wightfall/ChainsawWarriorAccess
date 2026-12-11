@@ -253,6 +253,7 @@ namespace CWAccess
             ["difficulty_GD_Easy"] = "Easy",
             ["difficulty_GD_Medium"] = "Medium",
             ["difficulty_GD_Classic"] = "Classic",
+            ["status_difficulty"] = "Difficulty: {0}",
             ["skill_ST_Marksman"] = "Marksman",
             ["skill_ST_Endurance"] = "Endurance",
             ["skill_ST_Reflexes"] = "Agility",
