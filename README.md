@@ -437,12 +437,19 @@ The tests run the mod's own code outside the game, where Unity's engine does not
 are stand-ins the tests make, while the game's data (a game in progress, its player, cards, texts and achievements)
 are the game's own classes, filled in by the tests. They check the language files (their format, the Thai
 translations of the mod, the setup and the game's texts, their groups, the templates, live reloading, a partly
-translated language), the translation of the game's texts, settings and the F2 panel, sound cues, the F1 keys of each
-kind of screen, moving through lists (groups, positions, letters), what the board and the status say, achievements,
-the speech queue, the debug commands' checking of their arguments, the mod's own tools (log, reflection, texts), the
-installer on a copy of the game's DLL (install, update, uninstall, quiet mode, the loader, setting the mod up again
-after a Steam update, broken translations), the setup window (names, descriptions, Tab order, the language box, the
-events box and access keys in every language), that every version number is the same, and that
+translated language, that every text is used and every Thai line names the same keys), the translation of the
+game's texts and the keyboard wording of its mouse instructions, settings and the F2 panel, sound cues, every key
+through the mod's key handler (also while the screen fades), that F1, Shift+F1 and this README name the same keys,
+moving through lists (groups, positions, letters, the key that opened a list closing it), what the board says (choice
+names and explanations, the card, a detector's warning, the combat round), the card, dice and status texts, the
+announcements as a game changes (stats, the fatal blow, nightfall, the skill, creation rolls), achievements and their
+progress, the patches each starting on their own, the menus (the question box, volumes, saving and loading, the end
+score), the speech queue and its thread (NVDA, the speech helper, Braille, F12), the speech helper's messages, the
+debug commands' checking of their arguments, the mod's own tools (log, reflection, texts, timing), the installer on a
+copy of the game's DLL (install, update, uninstall, quiet mode, the loader, setting the mod up again after a Steam
+update, broken translations), the setup's requests to GitHub giving up when nothing answers, the setup window (names,
+descriptions, Tab order, the language box, the events box and access keys in every language), that every version
+number is the same, and that
 the private fields and methods the mod reaches by name, the methods it patches, the loader's hook and the screens it
 knows exist in the game's `Assembly-CSharp.dll`.
 
