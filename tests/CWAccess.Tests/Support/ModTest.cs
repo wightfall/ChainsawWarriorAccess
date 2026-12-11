@@ -80,6 +80,8 @@ namespace CWAccess.Tests
             FlipCardPatch.ResetForTests();
             MessageBoxPatch.ResetForTests();
             SaveLoad.ResetForTests();
+            TestSandbox.ResetForTests();
+            SandboxPatch.ResetForTests();
             EndScore.ResetForTests();
             Achievements.ResetForTests();
             GameText.ResetForTests();

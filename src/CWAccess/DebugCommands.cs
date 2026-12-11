@@ -34,9 +34,13 @@ namespace CWAccess
         /// <summary>
         /// The argument as the command uses it. key: the KeyCode; stat: the new value, of the field's type; skill: an
         /// ESkillType; gamestate: an EGameState; endscreen: an EEndGameType; perf: the seconds (a float); speech: "host"
-        /// or "auto"; shot, achievementsay, achievementprogress: the name or id. The default when none was given.
+        /// or "auto"; shot, achievementsay, achievementprogress, clearachievement: the name or id; sandbox: true for on,
+        /// false for off, null to say which; bestscore: the key in meta.dat (EasyScore...). The default when none was given.
         /// </summary>
         public object Value;
+
+        /// <summary>bestscore: the score.</summary>
+        public int Number;
 
         /// <summary>stat: the player's field (PlayerStats).</summary>
         public FieldInfo Field;
@@ -85,10 +89,14 @@ namespace CWAccess
             "achievementsay [AchievementId]",
             "achievementprogress [AchievementId] [1-99]",
             "steamachievements",
+            "clearachievement AchievementId",
+            "stats",
             "keybindings",
+            "sandbox [on|off]",
             "backupsaves",
             "deletesave 1-3",
             "restoresaves",
+            "bestscore easy|medium|hard score",
             "help",
         };
 
@@ -198,10 +206,21 @@ namespace CWAccess
                 case "achievements":
                 case "steamachievements":
                 case "keybindings":
+                case "stats":
                 case "backupsaves":
                 case "restoresaves":
                 case "help":
                     return a.Length == 0 ? null : c.Name + ": takes nothing after it (" + c.Text + ")";
+                case "sandbox":
+                    if (a.Length > 1 || (a.Length == 1 && !Is(a[0], "on") && !Is(a[0], "off"))) return Needs(c);
+                    c.Value = a.Length == 0 ? null : (object)Is(a[0], "on");
+                    return null;
+                case "clearachievement":
+                    if (a.Length != 1) return Needs(c);
+                    c.Value = a[0];
+                    return null;
+                case "bestscore":
+                    return CheckBestScore(c);
                 case "deletesave":
                     int slot;
                     if (a.Length != 1 || !int.TryParse(a[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out slot) || slot < 1 || slot > 3) return Needs(c);
@@ -255,6 +274,29 @@ namespace CWAccess
                 default:
                     return "Unknown command: " + c.Name + " (\"help\" lists the commands)";
             }
+        }
+
+        private static string CheckBestScore(DebugCommand c)
+        {
+            string[] a = c.Args;
+            int score;
+            string key = a.Length == 2 ? BestScoreKey(a[0]) : null;
+            if (key == null || !int.TryParse(a[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out score) || score < 0) return Needs(c);
+            c.Value = key;
+            c.Number = score;
+            return null;
+        }
+
+        /// <summary>
+        /// The key in meta.dat of a difficulty's best score (CGameManager.SaveMetaData), by the name the Achievements
+        /// screen gives it (Easy, Medium, Hard), in any case; null for any other word.
+        /// </summary>
+        internal static string BestScoreKey(string difficulty)
+        {
+            if (Is(difficulty, "easy")) return "EasyScore";
+            if (Is(difficulty, "medium")) return "MedScore";
+            if (Is(difficulty, "hard")) return "HardScore";
+            return null;
         }
 
         private static string CheckKey(DebugCommand c)
@@ -443,8 +485,17 @@ namespace CWAccess
                 case "steamachievements":
                     ListSteamAchievements();
                     break;
+                case "clearachievement":
+                    ClearAchievement((string)c.Value);
+                    break;
+                case "stats":
+                    ListStats();
+                    break;
                 case "keybindings":
                     ListKeyBindings();
+                    break;
+                case "sandbox":
+                    Sandbox((bool?)c.Value);
                     break;
                 case "backupsaves":
                     BackupSaves();
@@ -455,7 +506,82 @@ namespace CWAccess
                 case "restoresaves":
                     RestoreSaves();
                     break;
+                case "bestscore":
+                    SetBestScore((string)c.Value, c.Number);
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Turns the sandbox on or off, or (null) only says which. It is turned on only when SandboxPatch is on every
+        /// method through which the game writes to Steam; otherwise the log says which are missing.
+        /// </summary>
+        internal static void Sandbox(bool? on)
+        {
+            if (on == true && !Patches.TestSandbox.On)
+            {
+                List<string> uncovered;
+                try
+                {
+                    uncovered = Patches.SandboxPatch.Uncovered();
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("sandbox: not turned on; the patches could not be checked: " + e.Message);
+                    return;
+                }
+                if (uncovered.Count > 0)
+                {
+                    Log.Warn("sandbox: not turned on; the game could still write to Steam through " + string.Join(", ", uncovered.ToArray()));
+                    return;
+                }
+                Patches.TestSandbox.Kept = 0;
+                Patches.TestSandbox.On = true;
+            }
+            else if (on == false)
+            {
+                Patches.TestSandbox.On = false;
+            }
+            Log.Info(Patches.TestSandbox.On
+                ? "sandbox: on; the game's achievements, statistics, leaderboard scores and saves are kept from Steam (kept so far: " + Patches.TestSandbox.Kept + ")"
+                : "sandbox: off; the game writes to Steam as usual (kept while it was on: " + Patches.TestSandbox.Kept + ")");
+        }
+
+        /// <summary>
+        /// The statistics the game writes to Steam: the kills of each kind of enemy and the damage taken (CGame), each
+        /// ending and the endings seen (CGameManager.ExitGame), and any other the achievements count.
+        /// </summary>
+        internal static List<string> StatNames(IEnumerable<Achievement> achievements)
+        {
+            var names = new List<string>
+            {
+                "stat_kills_zombie", "stat_kills_agent", "stat_kills_rat", "stat_kills_mutant", "stat_kills_meatmachine",
+                "stat_kills_slime", "stat_kills_darkness", "stat_kills_trap", "stat_kills_total",
+                "stat_damage_wound", "stat_damage_rads", "stat_damage_venom",
+            };
+            foreach (string ending in Enum.GetNames(typeof(EEndGameType))) names.Add("stat_ending_" + ending);
+            names.Add("stat_endings_seen");
+            if (achievements == null) return names;
+            foreach (Achievement a in achievements)
+            {
+                if (a == null || a.Requirements == null) continue;
+                foreach (Requirement r in a.Requirements)
+                {
+                    if (r != null && r.IsStat && !string.IsNullOrEmpty(r.Tag) && !names.Contains(r.Tag)) names.Add(r.Tag);
+                }
+            }
+            return names;
+        }
+
+        /// <summary>The game's id of an achievement written in any case, or null when the game has no such achievement.</summary>
+        internal static string AchievementId(IEnumerable<Achievement> achievements, string id)
+        {
+            if (achievements == null || string.IsNullOrEmpty(id)) return null;
+            foreach (Achievement a in achievements)
+            {
+                if (a != null && Is(a.ID, id)) return a.ID;
+            }
+            return null;
         }
 
         /// <summary>"Screen Game context board game state GS_PreAction actions AT_TurnCard": the scripts read this line.</summary>
@@ -695,7 +821,8 @@ namespace CWAccess
                 return;
             }
             bool had = CSaveManager.SaveExists(slot);
-            CSaveManager.DeleteSlot(slot);
+            // On purpose, so also with the sandbox on.
+            using (Patches.TestSandbox.Allow()) CSaveManager.DeleteSlot(slot);
             Log.Info("deletesave: slot " + slot + (had ? " deleted" : " was empty") + "; it exists now: " + CSaveManager.SaveExists(slot));
         }
 
@@ -737,6 +864,94 @@ namespace CWAccess
                 else Log.Warn("restoresaves: " + name + " could not be put back (written: " + written + ")");
             }
             Log.Info("restoresaves: done; the game reads the saves again when the main menu opens");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ListStats()
+        {
+            // Read only: each statistic as Steam has it now, to compare before and after a test.
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("stats: Steam is not running");
+                return;
+            }
+            foreach (string name in StatNames(CStatsManager.Achievements))
+            {
+                int value;
+                bool known = Steamworks.SteamUserStats.GetStat(name, out value);
+                Log.Info("stat " + name + " = " + (known ? value.ToString(CultureInfo.InvariantCulture) : "(not known to Steam)"));
+            }
+            Log.Info("stats: done");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ClearAchievement(string id)
+        {
+            // Locks an achievement again in Steam, for one a test unlocked. On purpose, so it is written also with the
+            // sandbox on (straight through Steam, not the game).
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("clearachievement: Steam is not running");
+                return;
+            }
+            string found = AchievementId(CStatsManager.Achievements, id);
+            if (found == null)
+            {
+                Log.Warn("clearachievement: the game has no achievement " + id + " (\"achievements\" lists them)");
+                return;
+            }
+            bool had;
+            if (!Steamworks.SteamUserStats.GetAchievement(found, out had))
+            {
+                Log.Warn("clearachievement: Steam does not know " + found + " yet; try again in a moment");
+                return;
+            }
+            if (!had)
+            {
+                Log.Info("clearachievement: " + found + " is not unlocked; nothing changed");
+                return;
+            }
+            bool cleared = Steamworks.SteamUserStats.ClearAchievement(found);
+            bool stored = Steamworks.SteamUserStats.StoreStats();
+            Steamworks.SteamUserStats.GetAchievement(found, out had);
+            Log.Info("clearachievement: " + found + (had ? " is still unlocked" : " is locked again") + " (cleared: " + cleared + ", sent to Steam: " + stored + ")");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SetBestScore(string key, int score)
+        {
+            // Changes one best score in meta.dat in Steam Cloud, for one a test game changed, through the game's own
+            // reading and writing of the file: the rest of it stays as it was. On purpose, so also with the sandbox on.
+            if (!SteamManager.Initialized)
+            {
+                Log.Warn("bestscore: Steam is not running");
+                return;
+            }
+            if (!Steamworks.SteamRemoteStorage.FileExists("meta.dat"))
+            {
+                Log.Warn("bestscore: there is no meta.dat in Steam Cloud; nothing changed");
+                return;
+            }
+            CSaveManager.LoadMeta();
+            int old = CSaveManager.GetInt(key, -1);
+            if (old < 0)
+            {
+                CSaveManager.DeleteAll();
+                Log.Warn("bestscore: meta.dat has no " + key + "; nothing changed");
+                return;
+            }
+            CSaveManager.SetInt(key, score);
+            using (Patches.TestSandbox.Allow()) CSaveManager.SaveMeta();
+            CSaveManager.LoadMeta();
+            int now = CSaveManager.GetInt(key, -1);
+            CSaveManager.DeleteAll();
+            // The game keeps the best scores in memory too: the Achievements screen shows them, and the next save
+            // writes them. The main menu reads them again from the file; until then they are set here.
+            if (key == "EasyScore") CGameManager.mnEasyScore = now;
+            else if (key == "MedScore") CGameManager.mnMediumScore = now;
+            else if (key == "HardScore") CGameManager.mnHardScore = now;
+            if (now == score) Log.Info("bestscore: " + key + " " + old + " -> " + now);
+            else Log.Warn("bestscore: " + key + " could not be written; meta.dat has " + now);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

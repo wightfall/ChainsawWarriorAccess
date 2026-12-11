@@ -58,6 +58,8 @@ namespace CWAccess.Patches
 
         private static void Postfix(int slotID, bool __state)
         {
+            // A test with the sandbox on: SandboxPatch kept the save back, so the game did not save.
+            if (TestSandbox.Holds) return;
             string text = SaveLoad.Saved(slotID, __state);
             GameLog.Add(text);
             Speaker.Queue(text);
