@@ -39,6 +39,7 @@ namespace CWAccess.Game
         private static readonly SortedDictionary<string, bool> screenTexts = new SortedDictionary<string, bool>(StringComparer.Ordinal);
         private static string modDir;
         private static int templateTexts = -1;
+        private static bool earlierTextsKept;
 
         /// <summary>The file in use, for live reloading (null when none).</summary>
         public static string FilePath { get; private set; }
@@ -124,6 +125,7 @@ namespace CWAccess.Game
             Use(null, "en");
             screenTexts.Clear();
             templateTexts = -1;
+            earlierTextsKept = false;
         }
 
         /// <summary>Takes the translations of a parsed file (also used by the tests).</summary>
@@ -336,13 +338,14 @@ namespace CWAccess.Game
             string folder = GameDir(dir);
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, "template.txt");
+            if (!earlierTextsKept) KeepEarlierTexts(path);
             var sb = new StringBuilder();
             sb.Append("# Language: (name of your language)\r\n");
             sb.Append("# Translation of Chainsaw Warrior's own texts, spoken by the mod (the screen stays English).\r\n");
             sb.Append("# Copy this file to <code>.txt (th.txt, de.txt ...) next to it and translate the right side of each line.\r\n");
             sb.Append("# Keep %words (the game fills them in) and \\n (line breaks). Lines you leave in English stay English.\r\n");
             sb.Append("# Texts that tell a mouse player where to press or look are given as the mod says them, with its keys.\r\n");
-            sb.Append("# Written by the mod from the game on this computer; it grows as you visit more screens.\r\n");
+            sb.Append("# Written by the mod from the game on this computer; it grows as you visit more screens, in every game.\r\n");
             sb.Append("# Search for ##### to jump between the groups.\r\n");
             sb.Append("[keys]\r\n");
             Dictionary<string, string> table = Table;
@@ -363,6 +366,26 @@ namespace CWAccess.Game
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
             templateTexts = screenTexts.Count;
             return path;
+        }
+
+        /// <summary>
+        /// Takes in the screen texts of the template written in an earlier game, once, before the first template of this
+        /// game is written: not every game visits every screen (the tutorial's, for one), and the template only grows.
+        /// </summary>
+        private static void KeepEarlierTexts(string path)
+        {
+            earlierTextsKept = true;
+            if (!File.Exists(path)) return;
+            try
+            {
+                LanguageFile earlier = LanguageFile.Load(path);
+                if (!earlier.Sections.TryGetValue("texts", out Dictionary<string, string> texts)) return;
+                foreach (string t in texts.Keys) if (IsTranslatable(t)) screenTexts[t] = true;
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not read the earlier " + path + ": " + e.Message);
+            }
         }
 
         private static string OneLine(string s)
