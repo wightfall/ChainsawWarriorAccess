@@ -33,12 +33,38 @@ namespace CWAccess.Installer
             return wc;
         }
 
+        /// <summary>How long a request may go without receiving anything before it is given up.</summary>
+        public static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// Waits for a request of wc, and gives it up (WebException, status Timeout) once nothing has arrived for stall.
+        /// WebClient has no timeout of its own for these requests: a connection that stops answering would leave the
+        /// setup checking or downloading for ever. A slow download that still moves is never given up.
+        /// </summary>
+        public static async Task WithStallTimeout(WebClient wc, Task work, TimeSpan stall)
+        {
+            DateTime last = DateTime.UtcNow;
+            wc.DownloadProgressChanged += (s, e) => last = DateTime.UtcNow;
+            TimeSpan poll = TimeSpan.FromMilliseconds(Math.Max(10, Math.Min(1000, stall.TotalMilliseconds / 4)));
+            while (await Task.WhenAny(work, Task.Delay(poll)).ConfigureAwait(false) != work)
+            {
+                if (DateTime.UtcNow - last <= stall) continue;
+                wc.CancelAsync();
+                // The cancelled request ends on its own; its outcome is not wanted any more.
+                var ignored = work.ContinueWith(t => t.Exception, TaskContinuationOptions.ExecuteSynchronously);
+                throw new WebException("No answer for " + stall.TotalSeconds + " seconds.", WebExceptionStatus.Timeout);
+            }
+            await work.ConfigureAwait(false);
+        }
+
         /// <summary>Newest published release, or null when nothing is published.</summary>
         public async Task<Release> GetLatestAsync()
         {
             using (WebClient wc = NewClient())
             {
-                string json = await wc.DownloadStringTaskAsync("https://api.github.com/repos/" + Owner + "/" + Repo + "/releases?per_page=20").ConfigureAwait(false);
+                Task<string> get = wc.DownloadStringTaskAsync("https://api.github.com/repos/" + Owner + "/" + Repo + "/releases?per_page=20");
+                await WithStallTimeout(wc, get, StallTimeout).ConfigureAwait(false);
+                string json = get.Result;
                 return ReleaseJson.Newest(ReleaseJson.ParseReleases(json));
             }
         }
@@ -51,7 +77,7 @@ namespace CWAccess.Installer
             {
                 wc.Headers[HttpRequestHeader.Accept] = "application/octet-stream";
                 if (progress != null) wc.DownloadProgressChanged += (s, e) => progress.Report(e.ProgressPercentage);
-                await wc.DownloadFileTaskAsync(new Uri(asset.Url), path).ConfigureAwait(false);
+                await WithStallTimeout(wc, wc.DownloadFileTaskAsync(new Uri(asset.Url), path), StallTimeout).ConfigureAwait(false);
             }
             return path;
         }
