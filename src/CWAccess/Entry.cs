@@ -23,15 +23,8 @@ namespace CWAccess
             Settings.Load(modDir);
             Loc.Init(modDir, Settings.Language.Value);
             Speaker.Initialize(modDir);
-            try
-            {
-                new Harmony("cwaccess.chainsawwarrior").PatchAll(typeof(Entry).Assembly);
-                Log.Info("Harmony patches applied");
-            }
-            catch (Exception e)
-            {
-                Log.Error("Patching failed: " + e);
-            }
+            // One class at a time: a patch that no longer fits the game costs only its own feature.
+            CWAccess.Patches.Patcher.ApplyAll();
             var go = new GameObject("CWAccess");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<ModBehaviour>();

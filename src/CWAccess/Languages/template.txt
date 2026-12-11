@@ -10,6 +10,7 @@
 
 ##### General speech
 mod_loaded = Chainsaw Warrior Access loaded. Press F1 for keys.
+mod_patches_failed = Some features of the mod could not start. CWAccess.log in the CWAccess folder says which.
 speech_using = Speech through {0}.
 speech_backend_nvda = NVDA
 speech_backend_helper = JAWS or the Windows voice
@@ -256,6 +257,7 @@ category_W = Heavy weapon
 category_S = Special
 card_room_unknown = unknown room
 card_face_down = The card is face down.
+card_warning = {0} warning: use it before you turn over the card
 card_none = No card.
 card_enemy = {0}, {1}
 card_enemy_plain = {0}, enemy
@@ -263,7 +265,7 @@ card_enemy_short = {0}, hand-to-hand {1}
 card_trap = Trap: {0}
 card_trap_short = Trap: {0}
 card_rating = Hand-to-hand rating {0}
-card_can_escape = You can escape from it
+card_can_escape = You can escape from it after the first round of hand-to-hand
 card_no_escape = No escape
 card_enemies_left = {0} enemies here
 card_also_here = Also here: {0}
@@ -304,7 +306,7 @@ type_Slime = slime
 eq_uses = {0} of {1} uses left
 eq_clips = {0} spare clips
 eq_cats_on = with CATS
-eq_scrambled = scrambled for {0} more turns
+eq_scrambled = scrambled for another {0} of game time
 eq_cost = Cost {0} points
 eq_electrical = electrical
 eq_cats_attached = CATS sight attached

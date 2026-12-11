@@ -16,6 +16,7 @@ namespace CWAccess
         private static readonly Dictionary<string, string> texts = new Dictionary<string, string>
         {
             ["mod_loaded"] = "Chainsaw Warrior Access loaded. Press F1 for keys.",
+            ["mod_patches_failed"] = "Some features of the mod could not start. CWAccess.log in the CWAccess folder says which.",
             ["speech_using"] = "Speech through {0}.",
             ["speech_backend_nvda"] = "NVDA",
             ["speech_backend_helper"] = "JAWS or the Windows voice",
@@ -116,6 +117,7 @@ namespace CWAccess
             ["category_S"] = "Special",
             ["card_room_unknown"] = "unknown room",
             ["card_face_down"] = "The card is face down.",
+            ["card_warning"] = "{0} warning: use it before you turn over the card",
             ["card_none"] = "No card.",
             ["card_enemy"] = "{0}, {1}",
             ["card_enemy_plain"] = "{0}, enemy",
