@@ -59,7 +59,7 @@ namespace CWAccess.Game
         /// </summary>
         internal static readonly Dictionary<string, string> KeyboardKeys = new Dictionary<string, string>
         {
-            ["CharCreation_End"] = "Now you have created Chainsaw Warrior, it is time to temper him in battle. You have 60 minutes to save New York. Choose 'Next' to begin your mission or 'Equip Items' to examine your equipment.",
+            ["CharCreation_End"] = "Now you have created Chainsaw Warrior, it is time to temper him in battle. You have 60 minutes to save New York. Choose Begin mission to begin your mission or Buy equipment to examine your equipment.",
             ["Tutorial_NewGame1Clock"] = "Game-time clock (T says the time left) counts down to zero. When it reaches zero, the game is over and Darkness has won.",
             ["Tutorial_NewGame1DayNight"] = "Day/Night indicator (T also says whether it is night) - once over 30 minutes of game-time have passed it will be dark and, unless you have items to help you, things will get tougher.",
             ["Tutorial_NewGame4Message"] = "To progress through the game, press F to turn the house card over. The actions available to you are said as choices (A says them again, 1 to 4 use them) and change depending on the current card, your skills and equipment. All rolls are made using a 6 sided die.",
