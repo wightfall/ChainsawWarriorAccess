@@ -327,6 +327,19 @@ namespace CWAccess.Tests
             Assert.Contains(Loc.Get("keys_card_details"), screen.HelpLines(Navigator.Items));
         }
 
+        /// <summary>The game's selected card is set whole or not at all: when its object cannot be set, its data is put back.</summary>
+        [Fact]
+        public void ASelectionIsSetWholeOrNotAtAll()
+        {
+            Picker("Select weapon.", true, Item("Item_Pistol_Name", "G"), Item("Item_Laser_Name", "D"));
+            FakeGame.SetField(picker, "mpSelectedStats", PickCards[0]);
+            // The game keeps an EquipmentCard there: a text does not fit.
+            Assert.False(CardListScreen.SetSelection(picker, PickCards[1], "not a card"));
+            Assert.Same(PickCards[0], PickSelected);
+            Assert.True(CardListScreen.SetSelection(picker, PickCards[1], null));
+            Assert.Same(PickCards[1], PickSelected);
+        }
+
         // ---------------- The house card picker ----------------
 
         private CCardSelectScreen cardSelect;
