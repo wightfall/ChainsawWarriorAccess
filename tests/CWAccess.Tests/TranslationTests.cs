@@ -97,6 +97,38 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>
+        /// The screen texts of the template a game wrote before stay in it: the next game may not visit those screens (the
+        /// tutorial's, say). Not a placeholder of the scene files, though.
+        /// </summary>
+        [Fact]
+        public void TheTemplateKeepsTheScreenTextsOfEarlierGames()
+        {
+            // A new game: nothing collected, no template written yet.
+            GameText.ResetForTests();
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                string folder = GameText.GameDir(dir);
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "template.txt"),
+                    "[keys]\r\nFrontEnd_NewGame = New Game\r\n[texts]\r\nThis is the game-time clock (see top-left) = This is the game-time clock\r\nNew Label = New Label\r\n",
+                    new UTF8Encoding(true));
+                string path = GameText.WriteTemplate(dir);
+                LanguageFile f = LanguageFile.Parse(File.ReadAllText(path, Encoding.UTF8));
+                Assert.Equal(new[] { "This is the game-time clock (see top-left)" }, f.Sections["texts"].Keys.ToArray());
+                // The keyboard wording comes from the mod, not from the earlier file.
+                Assert.Equal("This is the game-time clock (see top-left)", f.Sections["texts"]["This is the game-time clock (see top-left)"]);
+                // Written again in the same game: still there, once.
+                f = LanguageFile.Parse(File.ReadAllText(GameText.WriteTemplate(dir), Encoding.UTF8));
+                Assert.Equal(new[] { "This is the game-time clock (see top-left)" }, f.Sections["texts"].Keys.ToArray());
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Theory]
         [InlineData("New Game", true)]
         [InlineData("000000", false)]
