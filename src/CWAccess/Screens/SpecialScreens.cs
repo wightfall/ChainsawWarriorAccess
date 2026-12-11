@@ -1,35 +1,66 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using AurochDigital;
 using CWAccess.Game;
 using CWAccess.Nav;
+using CWAccess.Patches;
 using CWAccess.Speech;
 using UnityEngine;
 
 namespace CWAccess.Screens
 {
-    /// <summary>Game over: the outcome and the score are read right away.</summary>
+    /// <summary>
+    /// Game over: the outcome and the score are read right away, and the final score when it differs from the one
+    /// shown (the game shows the score before its last changes).
+    /// </summary>
     internal sealed class EndGameScreen : GenericScreen
     {
         private readonly CEndScreen screen;
+        private EndScore.Result result;
 
         public EndGameScreen(GameObject root) : base("EndGame", root)
         {
-            screen = root.GetComponent<CEndScreen>();
+            screen = UnityObj.Get<CEndScreen>(root);
             backButtons = new string[0];
+        }
+
+        public override void OnEnter()
+        {
+            base.OnEnter();
+            EndScore.Result r = EndScore.Take();
+            // Only the result of the game whose score the screen shows (the debug command shows the screen without one).
+            if (r != null && G.LabelText(UnityObj.Alive(screen) ? screen.mpPlayerScore : null).Contains(r.Shown.ToString())) result = r;
+        }
+
+        /// <summary>The final score and why it differs from the one shown; null when they are the same.</summary>
+        private string FinalScore()
+        {
+            return EndScore.Describe(result);
         }
 
         public override string Intro()
         {
-            if (screen == null) return null;
-            return TextUtil.Join(G.LabelText(screen.mpGameOutcomeText), G.LabelText(screen.mpPlayerScore),
-                screen.mpCompetition != null && screen.mpCompetition.activeInHierarchy
+            if (!UnityObj.Alive(screen)) return null;
+            return TextUtil.Join(G.LabelText(screen.mpGameOutcomeText), G.LabelText(screen.mpPlayerScore), FinalScore(),
+                UnityObj.Shown(screen.mpCompetition)
                     ? TextUtil.Join(G.LabelText(screen.mpCompetitionTitle), G.LabelText(screen.mpCompetitionDesc), G.LabelText(screen.mpCompetitionScore))
                     : null);
         }
 
+        public override List<NavItem> Build()
+        {
+            List<NavItem> items = base.Build();
+            if (FinalScore() != null)
+            {
+                int score = UnityObj.Alive(screen) ? items.FindIndex(x => x != null && UnityObj.Same(x.Go, UnityObj.GameObjectOf(screen.mpPlayerScore))) : -1;
+                items.Insert(score >= 0 ? score + 1 : 0, NavItem.Label("finalscore", FinalScore));
+            }
+            return items;
+        }
+
         public override int InitialFocus(List<NavItem> items)
         {
-            int i = items.FindIndex(x => x.Go != null && x.Go.name == "Button_MainMenu");
+            int i = IndexOfObject(items, "Button_MainMenu");
             return i >= 0 ? i : base.InitialFocus(items);
         }
     }
@@ -50,7 +81,7 @@ namespace CWAccess.Screens
 
         public AchievementScreen(GameObject root) : base("Achievement", root)
         {
-            screen = root.GetComponent<CAchievementScreen>();
+            screen = UnityObj.Get<CAchievementScreen>(root);
             options.Skip = go => IsInAchievement(go);
         }
 
@@ -140,34 +171,55 @@ namespace CWAccess.Screens
     {
         private bool nextWasShown;
         private float shownSince = -1f;
-        private int scene = 1;
         private string playing;
 
         public MotionComicScreen(GameObject root) : base("MotionComic", root)
         {
         }
 
-        private int CurrentScene
+        /// <summary>"Scene 01" ... "Scene 05": the scene the game plays now.</summary>
+        private string SceneName => R.Get<string>(UnityObj.Get<CMotionGraphicScreen>(root), "mpCurrentScene") ?? "Scene 01";
+
+        /// <summary>The number of a scene of the game's comic ("Scene 03" is 3); 1 for anything else.</summary>
+        internal static int SceneNumber(string scene)
         {
-            get
-            {
-                // "Scene 01" ... "Scene 05" in the game's comic screen.
-                string s = R.Get<string>(root.GetComponent<CMotionGraphicScreen>(), "mpCurrentScene") ?? "Scene 01";
-                int n;
-                return int.TryParse(s.Substring(s.Length - 2), out n) ? n : 1;
-            }
+            int n;
+            if (string.IsNullOrEmpty(scene) || scene.Length < 2) return 1;
+            return int.TryParse(scene.Substring(scene.Length - 2), out n) && n >= 1 && n <= 5 ? n : 1;
+        }
+
+        /// <summary>What is said when the comic opens: how it works, and the scene playing when descriptions are on.</summary>
+        internal static string IntroText(bool describe, int scene)
+        {
+            return describe ? TextUtil.Join(Loc.Get("comic_intro"), Loc.Get("comic_scene_" + scene)) : Loc.Get("comic_intro_plain");
+        }
+
+        /// <summary>What is said when a scene has finished: the next one is waiting, or after the last the game.</summary>
+        internal static string DoneText(int scene)
+        {
+            return scene >= 5 ? Loc.Get("comic_last_done") : Loc.Get("comic_scene_done", scene);
+        }
+
+        public override void OnEnter()
+        {
+            base.OnEnter();
+            // A scene that started while another screen or list was open is not described again.
+            playing = SceneName;
         }
 
         public override string Intro()
         {
-            playing = "Scene 01";
-            return Settings.DescribeComic.Value ? TextUtil.Join(Loc.Get("comic_intro"), Loc.Get("comic_scene_1")) : Loc.Get("comic_intro");
+            return IntroText(Settings.DescribeComic.Value, SceneNumber(SceneName));
         }
 
         public override List<NavItem> Build()
         {
             List<NavItem> items = base.Build();
-            items.Insert(0, NavItem.Label("description", () => Loc.Get("comic_scene_title", CurrentScene, Loc.Get("comic_scene_" + CurrentScene))));
+            items.Insert(0, NavItem.Label("description", () =>
+            {
+                int n = SceneNumber(SceneName);
+                return Loc.Get("comic_scene_title", n, Loc.Get("comic_scene_" + n));
+            }));
             return items;
         }
 
@@ -179,11 +231,11 @@ namespace CWAccess.Screens
         public override void Tick()
         {
             // A new scene started (the player pressed Next): describe it.
-            string now = R.Get<string>(root.GetComponent<CMotionGraphicScreen>(), "mpCurrentScene");
-            if (now != null && playing != null && now != playing)
+            string now = SceneName;
+            if (playing != null && now != playing)
             {
                 playing = now;
-                if (Settings.DescribeComic.Value) Speaker.Queue(Loc.Get("comic_scene_" + CurrentScene));
+                if (Settings.DescribeComic.Value) Speaker.Queue(Loc.Get("comic_scene_" + SceneNumber(now)));
             }
             GameObject next = UnityObj.FindChild(root, "Button_NextScene");
             bool active = UnityObj.Shown(next);
@@ -194,42 +246,101 @@ namespace CWAccess.Screens
             if (shown && !nextWasShown)
             {
                 Navigator.Rebuild();
-                Navigator.FocusKey("ctl:" + next.GetInstanceID(), speak: false);
-                Speaker.Queue(Loc.Get("comic_scene_done", scene));
-                scene++;
+                Navigator.FocusKey("ctl:" + UnityObj.Id(next), speak: false);
+                Speaker.Queue(DoneText(SceneNumber(now)));
             }
             nextWasShown = shown;
         }
     }
 
-    /// <summary>Load / save slots: the title says which of the two it is.</summary>
+    /// <summary>Load / save slots: the title says which of the two it is; an empty slot that cannot be loaded is said.</summary>
     internal sealed class LoadSaveScreen : GenericScreen
     {
         private readonly CLoadScreen screen;
 
         public LoadSaveScreen(GameObject root) : base("LoadScreen", root)
         {
-            screen = root.GetComponent<CLoadScreen>();
+            screen = UnityObj.Get<CLoadScreen>(root);
             options.NoTexts = true;
         }
 
         public override string Title()
         {
-            string t = screen != null ? G.LabelText(R.Get<UILabel>(screen, "mpTitle")) : string.Empty;
+            string t = UnityObj.Alive(screen) ? G.LabelText(R.Get<UILabel>(screen, "mpTitle")) : string.Empty;
             return t.Length > 0 ? t : base.Title();
         }
+
+        /// <summary>The slot of a slot button ("Button_Save_02" is 2), or 0.</summary>
+        internal static int SlotOf(string objectName)
+        {
+            int n;
+            const string prefix = "Button_Save_0";
+            if (objectName == null || !objectName.StartsWith(prefix)) return 0;
+            return int.TryParse(objectName.Substring(prefix.Length), out n) ? n : 0;
+        }
+
+        /// <summary>What is said after pressing a slot: only loading an empty slot needs words (the game just beeps).</summary>
+        internal static string AfterPress(bool loading, bool saveExists, int slot)
+        {
+            return loading && !saveExists ? Loc.Get("load_empty", slot) : null;
+        }
+
+        private bool Loading => UnityObj.Alive(screen) && R.Get<EDataState>(screen, "meState") == EDataState.DS_Load;
 
         public override List<NavItem> Build()
         {
             List<NavItem> items = base.Build();
             foreach (NavItem item in items)
             {
-                if (item.Go == null || !item.Go.name.StartsWith("Button_Save_0")) continue;
-                string n = item.Go.name.Substring("Button_Save_0".Length);
+                int slot = SlotOf(UnityObj.Name(item.Go));
+                if (slot == 0) continue;
                 System.Func<string> inner = item.Text;
-                item.Text = () => Loc.Get("slot", n, inner());
+                item.Text = () => Loc.Get("slot", slot, inner());
+                System.Action press = item.Activate;
+                if (press == null) continue;
+                item.Activate = () =>
+                {
+                    bool loading = Loading;
+                    bool exists = !loading || SaveExists(slot);
+                    press();
+                    string said = AfterPress(loading, exists, slot);
+                    if (said == null) return;
+                    Audio.CuePlayer.Play(Audio.Cue.Unavailable);
+                    Speaker.Say(said);
+                };
             }
             return items;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool SaveExists(int slot)
+        {
+            return CSaveManager.SaveExists(slot);
+        }
+    }
+
+    /// <summary>
+    /// Shown when the game cannot reach Steam. The game's screen has only its message and no buttons, so the mod says
+    /// what to do and adds a button that closes the game.
+    /// </summary>
+    internal sealed class SteamErrorScreen : GenericScreen
+    {
+        public SteamErrorScreen(GameObject root) : base("SteamError", root)
+        {
+        }
+
+        public override List<NavItem> Build()
+        {
+            List<NavItem> items = base.Build();
+            items.Add(NavItem.Label("steamhint", () => Loc.Get("screen_SteamError_hint")));
+            items.Add(NavItem.Button("quit", () => Loc.Role("role_button", Loc.Get("screen_SteamError_quit")), Quit));
+            return items;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Quit()
+        {
+            Application.Quit();
         }
     }
 }
