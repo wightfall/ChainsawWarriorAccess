@@ -190,8 +190,12 @@ namespace CWAccess.Tests
             Assert.Equal("HardScore", c.Value);
             Assert.Equal(990, c.Number);
             Assert.Equal("MedScore", Parsed("bestscore MEDIUM 5").Value);
+            c = Parsed("setstat stat_ending_lose_wounds 0");
+            Assert.Equal("stat_ending_lose_wounds", c.Value);
+            Assert.Equal(0, c.Number);
+            Assert.Equal(2, Parsed("setstat STAT_ENDINGS_SEEN 2").Number);
 
-            foreach (string bad in new[] { "sandbox maybe", "sandbox on off", "stats now", "clearachievement", "clearachievement A B", "bestscore", "bestscore easy", "bestscore classic 5", "bestscore easy -1", "bestscore easy lots", "bestscore easy 5 6" })
+            foreach (string bad in new[] { "sandbox maybe", "sandbox on off", "stats now", "clearachievement", "clearachievement A B", "bestscore", "bestscore easy", "bestscore classic 5", "bestscore easy -1", "bestscore easy lots", "bestscore easy 5 6", "setstat", "setstat stat_kills_rat", "setstat stat_kills_rat -1", "setstat stat_kills_rat many", "setstat stat_kills_rat 1 2" })
             {
                 Assert.True(DebugCommands.Parse(bad, out string error) == null, bad);
                 Assert.False(string.IsNullOrEmpty(error), bad);
@@ -229,6 +233,18 @@ namespace CWAccess.Tests
             Assert.Single(names, "stat_kills_rat");
             Assert.Contains("stat_new", names);
             Assert.DoesNotContain("not_a_stat", names);
+        }
+
+        /// <summary>setstat takes a statistic of the game by its name in any case, and no other.</summary>
+        [Fact]
+        public void AStatisticIsFoundByItsNameInAnyCase()
+        {
+            Assert.Equal("stat_ending_lose_slime", DebugCommands.StatName(null, "Stat_Ending_Lose_Slime"));
+            Assert.Equal("stat_endings_seen", DebugCommands.StatName(null, "stat_endings_seen"));
+            Assert.Null(DebugCommands.StatName(null, "stat_ending_"));
+            Assert.Null(DebugCommands.StatName(null, "kills"));
+            FakeGame.Achievements(new Achievement { ID = "B", Requirements = new[] { new Requirement { IsStat = true, Tag = "stat_new", Value = 5 } } });
+            Assert.Equal("stat_new", DebugCommands.StatName(CStatsManager.Achievements, "STAT_NEW"));
         }
 
         [Fact]
