@@ -21,6 +21,22 @@ namespace CWAccess.Game
             return Loc.TryGet("room_" + cardBack) ?? TextUtil.FromObjectName(cardBack);
         }
 
+        /// <summary>
+        /// The warning an item gives about the face-down house card, or null when none shows. The Sonic Amplifier, the
+        /// Heat Detector and the Geiger Counter work only before the card is turned over; while the game waits for that,
+        /// it shows a warning picture when one of them (carried and usable) works against this card.
+        /// </summary>
+        public static string FaceDownWarning(CGame g)
+        {
+            if (g == null || g.mpPlayer == null || g.meGameState != EGameState.GS_PreAction || g.mpCurrentCombat == null) return null;
+            // The game's own choice (CGame.SetActionButtons): the first such item that has a warning picture.
+            foreach (WeaponInfo w in CGameManager.GetCards("Item", g.mpCurrentCombat.Type, "Back"))
+            {
+                if (w.mpEquipment.DetectionFX != null) return Loc.Get("card_warning", G.Text(w.mpEquipment.Name));
+            }
+            return null;
+        }
+
         /// <summary>Short line: name and kind, and an enemy's hand-to-hand rating when the card prints one.</summary>
         public static string Short(StatsCardBase card)
         {
@@ -98,7 +114,7 @@ namespace CWAccess.Game
             return kind ?? TextUtil.FromObjectName(card.Identifier);
         }
 
-        /// <summary>"Chaos Agent, enemy" rather than "Chaos Agent, chaos agent"; "Zombie Dog, zombie" keeps the kind.</summary>
+        /// <summary>"Ghoul, mutant"; but "Chaos Agent, enemy" rather than "Chaos Agent, chaos agent" when the name says the kind.</summary>
         private static string NameAndType(string name, string type)
         {
             string t = TypeName(type);
@@ -116,9 +132,9 @@ namespace CWAccess.Game
 
         public static string CategoryName(string code)
         {
-            StatsEquipmentType t = CStatsManager.GetEquipmentTypeFromCode(code);
             string own = Loc.TryGet("category_" + code);
             if (own != null) return own;
+            StatsEquipmentType t = CStatsManager.GetEquipmentTypeFromCode(code);
             return t != null ? TextUtil.Clean(t.Name) : code;
         }
 

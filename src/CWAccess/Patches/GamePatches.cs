@@ -201,10 +201,13 @@ namespace CWAccess.Patches
     {
         public static bool Flipped;
 
-        /// <summary>Tests: no card turned over.</summary>
+        /// <summary>Tests: no card turned over, no tutorial box shown, no warning said.</summary>
         internal static void ResetForTests()
         {
             Flipped = false;
+            // The test base resets the house card's patches through this one.
+            TutorialBoxPatch.ResetForTests();
+            FaceDownWarningPatch.ResetForTests();
         }
 
         internal static void Postfix(CGame __instance)
@@ -235,6 +238,7 @@ namespace CWAccess.Patches
         internal static void Postfix(CGame __instance)
         {
             FlipCardPatch.Flipped = false;
+            FaceDownWarningPatch.NewCard();
             try
             {
                 if (__instance.mpCurrentCard == null) return;
