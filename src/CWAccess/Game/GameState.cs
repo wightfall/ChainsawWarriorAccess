@@ -46,11 +46,15 @@ namespace CWAccess.Game
 
         public static CUIScreen Hud => InGame ? Game.mpUIScreen : null;
 
+        /// <summary>The game's message box; null before the game has made its overlays.</summary>
         public static CMessageBoxOverlay MessageBox
         {
             get
             {
-                return UnityObj.Get<CMessageBoxOverlay>(CUIManager.GetOverlay("MessageBox"));
+                // CUIManager.GetOverlay fails while the game has no overlays at all (before its first scene).
+                var overlays = R.GetStatic<Dictionary<string, GameObject>>(typeof(CUIManager), "mGameOverlays");
+                if (overlays == null || !overlays.TryGetValue("MessageBox", out GameObject go)) return null;
+                return UnityObj.Get<CMessageBoxOverlay>(go);
             }
         }
 
@@ -109,12 +113,47 @@ namespace CWAccess.Game
             }
         }
 
+        /// <summary>
+        /// The spoken name of a choice. The game gives one button text to several choices ("Next" to eight of them,
+        /// "Use Item" and "Roll" to five) and some of its texts do not say what happens; for those the mod has a name of
+        /// its own (choice_AT_...), and where one choice does different things, the name of what it does now
+        /// (choice_AT_..._trap and so on). The others keep the game's button text.
+        /// The keys start with "choice" so the language files list each name with the other board texts, next to its explanation.
+        /// </summary>
         public static string ActionName(EActionType a)
         {
             int i = (int)a;
             if (i < 0 || i >= CGameManager.mActionNameLookup.Length) return a.ToString();
-            string own = Loc.TryGet("action_" + a);
-            return own ?? Text(CGameManager.mActionNameLookup[i]);
+            string variant = ActionVariant(a);
+            string own = (variant != null ? Loc.TryGet("choice_" + a + "_" + variant) : null) ?? Loc.TryGet("choice_" + a);
+            if (own != null) return own;
+            string game = Text(CGameManager.mActionNameLookup[i]);
+            // A button text missing from the game's table (AT_StatEnd's is): the choice's own name, not silence.
+            return game.Length > 0 ? game : TextUtil.FromObjectName(a.ToString().Substring(3));
+        }
+
+        /// <summary>Which of its meanings a choice has now, for the choices that do different things; null for the usual one.</summary>
+        private static string ActionVariant(EActionType a)
+        {
+            if (!InGame) return null;
+            CGame g = Game;
+            switch (a)
+            {
+                case EActionType.AT_Continue:
+                    // After a draw or a wound: going on means not taking the Lucky Shot.
+                    if (g.meGameState == EGameState.GS_ResponceLucky) return "lucky";
+                    // On a trap it means facing the trap (the game asks the card being fought, as here).
+                    StatsCardBase c = g.mpCurrentCombat ?? g.mpCurrentCard;
+                    return c != null && c.Class == "Trap" ? "trap" : null;
+                case EActionType.AT_InitEnd:
+                    // Out of the building after escaping it: the same button takes you back in.
+                    return g.meGameState == EGameState.GS_ExitBuilding || g.meGameState == EGameState.GS_EnterBuilding ? "return" : null;
+                case EActionType.AT_RollEnd:
+                    // The first press of a new game starts character creation; later ones go on to the next roll.
+                    return g.meGameState == EGameState.GS_Initialise ? "start" : null;
+                default:
+                    return null;
+            }
         }
 
         /// <summary>True while a scene is loading or screens are fading.</summary>

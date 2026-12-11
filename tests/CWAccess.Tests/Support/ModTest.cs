@@ -79,6 +79,8 @@ namespace CWAccess.Tests
             Dice.ResetForTests();
             FlipCardPatch.ResetForTests();
             MessageBoxPatch.ResetForTests();
+            SaveLoad.ResetForTests();
+            EndScore.ResetForTests();
             Achievements.ResetForTests();
             GameText.ResetForTests();
             GameWatcher.ResetForTests();
