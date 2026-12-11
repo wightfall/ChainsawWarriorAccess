@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -31,6 +32,28 @@ namespace CWAccess.Tests
         {
             SetupLog.FilePath = null;
             game.Dispose();
+        }
+
+        [Fact]
+        public void TheSetupLogWritesTheGregorianYearOnAThaiWindows()
+        {
+            // Thai Windows formats dates in the Buddhist calendar (2569 for 2026): seen in the setup log of this PC.
+            CultureInfo before = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = new CultureInfo("th-TH");
+            string thaiYear = DateTime.Now.ToString("yyyy");
+            try
+            {
+                SetupLog.Write("A line.");
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = before;
+            }
+            string year = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+            Assert.NotEqual(year, thaiYear);
+            string text = File.ReadAllText(SetupLog.FilePath);
+            Assert.Contains(", " + year + "-", text);
+            Assert.DoesNotContain(thaiYear + "-", text);
         }
 
         private ModInstaller Installer => new ModInstaller(game.Dir);
