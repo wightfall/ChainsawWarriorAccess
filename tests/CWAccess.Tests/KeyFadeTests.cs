@@ -85,7 +85,7 @@ namespace CWAccess.Tests
             Assert.Equal(Loc.Get("wait_fade"), LastSpoken);
         }
 
-        /// <summary>Every key that presses something waits, before the screen sees it: Enter, Space, 1 to 4, Escape, Backspace, Shift+E.</summary>
+        /// <summary>Every key that presses something waits, before the screen sees it: Enter, Space, 1 to 4, F, Escape, Backspace, Shift+E.</summary>
         [Fact]
         public void EveryKeyThatPressesSomethingWaits()
         {
@@ -95,7 +95,7 @@ namespace CWAccess.Tests
             {
                 KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Space, KeyCode.Escape, KeyCode.Backspace,
                 KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
-                KeyCode.Keypad1, KeyCode.Keypad2, KeyCode.Keypad3, KeyCode.Keypad4,
+                KeyCode.Keypad1, KeyCode.Keypad2, KeyCode.Keypad3, KeyCode.Keypad4, KeyCode.F,
             };
             foreach (KeyCode key in keys)
             {
