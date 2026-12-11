@@ -251,9 +251,11 @@ screen you are on.
 - **Choosing one card** (a weapon to shoot with, an item to use, an enemy to fight): Enter chooses at once, Space only
   selects. Two choices that cannot be undone take a second Enter on the same card: the first Enter selects the card
   and says what the second will do. They are discarding an item, and going on from the Remote Camera's look at the
-  next cards. Where the game has tabs on your own cards (dropping, refilling or reloading an item), Left/Right switch
-  them; elsewhere P and Left/Right are not used on these screens (P jumps to a card like any letter).
-- **Your equipment cards screen** (Shift+E on the board) only shows your cards: they are read, nothing is chosen.
+  next cards. Where the game has tabs on your own cards (discarding, refilling or reloading an item, using an item
+  before moving on), Left/Right switch them; elsewhere P and Left/Right are not used on these screens (P jumps to a
+  card like any letter).
+- **Your equipment cards screen** (Shift+E on the board) only shows your cards: they are read, nothing is chosen;
+  Left/Right switch its tabs.
 - The question of a picker is always the current one, also where the game leaves an old one on screen (reloading a
   weapon, attaching a C.A.T.S after choosing it) or shows the C.A.T.S question by mistake (using an item on a cleared
   card).
