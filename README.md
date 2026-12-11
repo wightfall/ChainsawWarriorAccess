@@ -138,7 +138,11 @@ list when it closes, and the screen or list underneath keeps the item you were o
 
 | Key | Action |
 |-----|--------|
-| 1 to 4 | Use choice 1 to 4 (Shoot, Hand-to-hand, Escape, Next...) |
+| Up / Down arrows, Tab / Shift+Tab | Move through the message, the choices, the card, the status and the buttons |
+| Home / End | First / last item (the message, the pause menu) |
+| Page Up / Page Down | Previous / next part of the board: message, choices, card, status, buttons |
+| Enter or Space | Use the focused choice or button |
+| 1 to 4 | Use choice 1 to 4 (Shoot, Hand-to-hand, Escape, Next card...), also on the number pad |
 | F | Turn over the house card |
 | A | Say the available choices |
 | R | Repeat the last message |
@@ -150,9 +154,18 @@ list when it closes, and the screen or list underneath keeps the item you were o
 | N | Which deck and card you are on, cards left to escape the building |
 | D | Last dice roll |
 | P | Equipment points |
-| E | List your equipment (Up/Down, I for the whole card, Escape to close) |
+| E | List your equipment (Up/Down, I for the whole card; Escape or Backspace, or E again, to close) |
 | Shift+E | Open the game's equipment card screen |
-| L | Game log: everything that happened, newest last |
+| L | Game log: everything that happened, newest last (Escape or Backspace, or L again, to close) |
+| I | What the focused choice does; on the card, the whole card |
+| Another letter | Jump to the next item starting with it |
+| Escape or Backspace | Pause menu |
+
+The choices are said by what they do: where the game shows the same button text for different choices ("Next",
+"Use Item", "Roll") or an unclear one ("HtH"), the mod gives each its own name, such as "Next card", "Use item on the
+trap", "Roll Reflexes" or "Hand-to-hand"; "Next" on a trap is "Face the trap". I on a choice explains what it does,
+what it costs and what can go wrong. Outside a game (while a game is being made or has just ended), the board's keys
+say "Not in a game."
 
 ### Setup window
 

@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using CWAccess.Audio;
 using CWAccess.Nav;
 using CWAccess.Patches;
 using CWAccess.Speech;
@@ -157,10 +159,19 @@ namespace CWAccess.Game
         {
             if (!CanTurnCard)
             {
+                CuePlayer.Play(Cue.Unavailable);
                 Speaker.Say(Loc.Get("cannot_turn"));
                 return;
             }
-            // Same as clicking the card on the board.
+            // What the card says comes at once, as after a number key, not after what was still being said.
+            Speaker.Stop();
+            TurnNow();
+        }
+
+        /// <summary>Same as clicking the card on the board.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void TurnNow()
+        {
             G.Game.GameState = EGameState.GS_TurnCard;
         }
 
@@ -168,8 +179,10 @@ namespace CWAccess.Game
         {
             EActionType[] actions = G.Actions;
             GameObject[] buttons = G.ActionButtons;
-            if (n < 0 || n >= actions.Length || actions[n] == EActionType.AT_None)
+            // The buttons are looked up apart from the choices: a board still being made may have choices and no buttons.
+            if (n < 0 || n >= actions.Length || n >= buttons.Length || actions[n] == EActionType.AT_None)
             {
+                CuePlayer.Play(Cue.Unavailable);
                 Speaker.Say(Loc.Get("no_action", n + 1));
                 return;
             }
@@ -179,15 +192,19 @@ namespace CWAccess.Game
 
         private static void OpenPause()
         {
-            CUIScreen hud = G.Hud;
-            if (!UnityObj.Alive(hud)) return;
-            GameObject pause = UnityObj.FindChild(UnityObj.GameObjectOf(hud), "Button_Pause");
+            GameObject pause = UnityObj.FindChild(UnityObj.GameObjectOf(G.Hud), "Button_Pause");
             if (UnityObj.Alive(pause))
             {
                 ClickPatches.Click(pause);
                 return;
             }
-            // Fallback: what the pause button does.
+            PauseNow();
+        }
+
+        /// <summary>Fallback when the board's pause button cannot be found: what that button does.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PauseNow()
+        {
             CGameManager.SetPaused(true);
             CUIManager.SetActiveScreen("Pause");
         }
@@ -205,7 +222,7 @@ namespace CWAccess.Game
             if (!FlipCardPatch.Flipped) return CardText.Room(g.mpCurrentCard);
             StatsCardBase c = g.mpCurrentCombat ?? g.mpCurrentCard;
             string text = CardText.Short(c);
-            if (g.mlCurrentCombat != null && g.mlCurrentCombat.Count > 1) text += ". " + Loc.Get("card_enemies_left", g.mlCurrentCombat.Count);
+            if (g.mlCurrentCombat != null && g.mlCurrentCombat.Count > 1) text = TextUtil.Join(text, Loc.Get("card_enemies_left", g.mlCurrentCombat.Count));
             return text;
         }
 
@@ -221,15 +238,56 @@ namespace CWAccess.Game
             {
                 var others = new List<string>();
                 foreach (StatsCardBase e in g.mlCurrentCombat) if (e != c) others.Add(CardText.Short(e));
-                parts.Add(Loc.Get("card_also_here", string.Join("; ", others.ToArray())));
+                if (others.Count > 0) parts.Add(Loc.Get("card_also_here", string.Join("; ", others.ToArray())));
             }
-            if (g.mnRound > 0) parts.Add(Loc.Get("card_round", g.mnRound));
+            // mnRound counts the rounds already fought (CGame adds one at the end of each round and sets 0 on a new card),
+            // so the round being fought is one more. Only a fight with an enemy has rounds.
+            if (c != null && c.Class == "Enemy") parts.Add(Loc.Get("card_round", g.mnRound + 1));
             return TextUtil.Join(parts);
+        }
+
+        /// <summary>The keys the board uses itself: the numbers of the choices and the letters that read the game.</summary>
+        private static bool IsBoardKey(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.Alpha1:
+                case KeyCode.Alpha2:
+                case KeyCode.Alpha3:
+                case KeyCode.Alpha4:
+                case KeyCode.Keypad1:
+                case KeyCode.Keypad2:
+                case KeyCode.Keypad3:
+                case KeyCode.Keypad4:
+                case KeyCode.F:
+                case KeyCode.S:
+                case KeyCode.W:
+                case KeyCode.H:
+                case KeyCode.T:
+                case KeyCode.C:
+                case KeyCode.N:
+                case KeyCode.D:
+                case KeyCode.R:
+                case KeyCode.A:
+                case KeyCode.P:
+                case KeyCode.E:
+                case KeyCode.L:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         public override bool HandleKey(KeyCode key, bool shift, bool ctrl)
         {
-            if (!G.InGame || ctrl) return false;
+            if (ctrl || !IsBoardKey(key)) return false;
+            // The game has just ended or is still being made: there is nothing to read yet. Saying so is better than
+            // the letter jumping to an item ("Nothing starting with S").
+            if (!G.InGame)
+            {
+                Speaker.Say(Loc.Get("not_in_game"));
+                return true;
+            }
             switch (key)
             {
                 case KeyCode.Alpha1:
@@ -267,13 +325,16 @@ namespace CWAccess.Game
                     Speaker.Say(CardDetails());
                     return true;
                 case KeyCode.N:
-                    Speaker.Say(Status.Deck());
+                    // Before the first card (character creation) there is no deck yet.
+                    string deck = Status.Deck();
+                    Speaker.Say(deck.Length > 0 ? deck : Loc.Get("card_none"));
                     return true;
                 case KeyCode.D:
                     Speaker.Say(Dice.LastRoll.Length > 0 ? Dice.LastRoll : Loc.Get("no_dice_yet"));
                     return true;
                 case KeyCode.R:
-                    Speaker.Say(G.MessageText);
+                    string message = G.MessageText;
+                    Speaker.Say(message.Length > 0 ? message : Loc.Get("no_message"));
                     return true;
                 case KeyCode.A:
                     string summary = ActionsSummary();
@@ -286,8 +347,15 @@ namespace CWAccess.Game
                     if (shift)
                     {
                         CUIScreen hud = G.Hud;
-                        if (UnityObj.Alive(hud) && UIScan.IsEnabled(hud.mpEquipmentScreenButton)) ClickPatches.Click(hud.mpEquipmentScreenButton);
-                        else Speaker.Say(Loc.Get("state_unavailable"));
+                        if (UnityObj.Alive(hud) && UIScan.IsEnabled(hud.mpEquipmentScreenButton))
+                        {
+                            ClickPatches.Click(hud.mpEquipmentScreenButton);
+                        }
+                        else
+                        {
+                            CuePlayer.Play(Cue.Unavailable);
+                            Speaker.Say(Loc.Get("item_equipment_screen") + ", " + Loc.Get("state_unavailable"));
+                        }
                     }
                     else
                     {
@@ -329,6 +397,12 @@ namespace CWAccess.Game
 
         public override bool Back()
         {
+            // The game has just ended or is still being made: there is no pause menu to open.
+            if (!G.InGame)
+            {
+                Speaker.Say(Loc.Get("not_in_game"));
+                return true;
+            }
             OpenPause();
             return true;
         }
