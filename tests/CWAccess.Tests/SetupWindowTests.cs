@@ -105,6 +105,23 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>
+        /// The events are read out through a label after every other control of the window: there it names no control
+        /// for a screen reader, and Tab never reaches it.
+        /// </summary>
+        [Fact]
+        public void TheEventsAreReadOutThroughTheLastControlOfTheWindow()
+        {
+            using (var w = new Window())
+            {
+                Control last = w.Form.Controls[w.Form.Controls.Count - 1];
+                Assert.Same(w.Events.Live, last);
+                Assert.Equal("eventsLive", last.Name);
+                Assert.False(last.TabStop);
+                Assert.Equal(System.Drawing.Size.Empty, last.Size);
+            }
+        }
+
         /// <summary>When the window opens, the focus is on the events, where the setup says what it found.</summary>
         [Fact]
         public void TheEventsHaveTheFocusFirst()
