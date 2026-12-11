@@ -77,7 +77,7 @@ namespace CWAccess.Tests
         {
             StatsCardBase dog = Enemy("Enemy_ZombieDog_Name", "Zombie", 0);
             Assert.Equal("Zombie Dog, enemy", CardText.Short(dog));
-            Assert.Equal("Zombie Dog, enemy. You can escape from it after the first round of hand-to-hand", CardText.Full(dog, true));
+            Assert.Equal("Zombie Dog, enemy. You can escape from it after the first round of the fight", CardText.Full(dog, true));
         }
 
         /// <summary>The kind is not said twice when the name already says it.</summary>
@@ -93,7 +93,7 @@ namespace CWAccess.Tests
         {
             StatsCardBase ghoul = Enemy("Enemy_Ghoul_Name", "Mutant", 5, text: "Enemy_Ghoul_Text");
             Assert.Equal(
-                "Ghoul, mutant. Hand-to-hand rating 5. You can escape from it after the first round of hand-to-hand. Ghouls fight to the death.",
+                "Ghoul, mutant. Hand-to-hand rating 5. You can escape from it after the first round of the fight. Ghouls fight to the death.",
                 CardText.Full(ghoul, true));
             Assert.Equal("Ghoul, mutant. Hand-to-hand rating 5. No escape. Ghouls fight to the death.", CardText.Full(ghoul, false));
         }

@@ -126,7 +126,7 @@ namespace CWAccess
             ["card_trap"] = "Trap: {0}",
             ["card_trap_short"] = "Trap: {0}",
             ["card_rating"] = "Hand-to-hand rating {0}",
-            ["card_can_escape"] = "You can escape from it after the first round of hand-to-hand",
+            ["card_can_escape"] = "You can escape from it after the first round of the fight",
             ["card_no_escape"] = "No escape",
             ["card_enemies_left"] = "{0} enemies here",
             ["card_also_here"] = "Also here: {0}",
