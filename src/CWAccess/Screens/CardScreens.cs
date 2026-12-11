@@ -226,6 +226,19 @@ namespace CWAccess.Screens
             return cards;
         }
 
+        /// <summary>
+        /// Sets the game's selected card of a picker: its data and its object on screen, both or neither. False when the
+        /// game's fields cannot be set; the first is put back when the second fails, so the game and the mod agree.
+        /// </summary>
+        internal static bool SetSelection(object screen, object stats, object shown)
+        {
+            object before = R.Get<object>(screen, "mpSelectedStats");
+            if (!R.Set(screen, "mpSelectedStats", stats)) return false;
+            if (R.Set(screen, "mpSelected", shown)) return true;
+            R.Set(screen, "mpSelectedStats", before);
+            return false;
+        }
+
         /// <summary>A refused action: the Unavailable cue and why.</summary>
         protected static void Refuse(string text)
         {
@@ -740,7 +753,7 @@ namespace CWAccess.Screens
         {
             if (ReferenceEquals(Selected, w))
             {
-                if (!R.Set(screen, "mpSelectedStats", null) || !R.Set(screen, "mpSelected", null))
+                if (!SetSelection(screen, null, null))
                 {
                     Refuse(Loc.Get("state_unavailable"));
                     return;
@@ -764,7 +777,7 @@ namespace CWAccess.Screens
         {
             if (ReferenceEquals(Selected, w)) return true;
             EquipmentCard shown = ShownCards<EquipmentCard>(R.Get<List<GameObject>>(screen, "mpCurrentCards")).FirstOrDefault(c => ReferenceEquals(c.mpStatsCard, w));
-            if (!R.Set(screen, "mpSelectedStats", w) || !R.Set(screen, "mpSelected", shown))
+            if (!SetSelection(screen, w, shown))
             {
                 Refuse(Loc.Get("state_unavailable"));
                 return false;
@@ -940,7 +953,7 @@ namespace CWAccess.Screens
         {
             if (ReferenceEquals(Selected, c))
             {
-                if (!R.Set(screen, "mpSelectedStats", null) || !R.Set(screen, "mpSelected", null))
+                if (!SetSelection(screen, null, null))
                 {
                     Refuse(Loc.Get("state_unavailable"));
                     return;
@@ -961,7 +974,7 @@ namespace CWAccess.Screens
         private bool Select(StatsCardBase c)
         {
             HouseCard shown = ShownCards<HouseCard>(CardObjects).FirstOrDefault(h => ReferenceEquals(h.mpStatsCard, c));
-            if (!ReferenceEquals(Selected, c) && (!R.Set(screen, "mpSelectedStats", c) || !R.Set(screen, "mpSelected", shown)))
+            if (!ReferenceEquals(Selected, c) && !SetSelection(screen, c, shown))
             {
                 Refuse(Loc.Get("state_unavailable"));
                 return false;
