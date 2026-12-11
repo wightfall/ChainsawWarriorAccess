@@ -139,6 +139,30 @@ namespace CWAccess.Screens
             return i >= 0 ? i : 0;
         }
 
+        /// <summary>The Cancel button Escape presses now, or null (asked without Unity's "== null", so tests can ask too).</summary>
+        private GameObject CancelButton()
+        {
+            foreach (string b in backButtons)
+            {
+                GameObject go = UnityObj.FindChild(root, b);
+                if (UIScan.IsEnabled(go)) return go;
+            }
+            return null;
+        }
+
+        public override bool Back()
+        {
+            GameObject go = CancelButton();
+            if ((object)go == null) return false;
+            ClickPatches.Click(go);
+            return true;
+        }
+
+        public override string BackHelp()
+        {
+            return (object)CancelButton() != null ? Loc.Get(backHelp) : null;
+        }
+
         /// <summary>The screen's buttons (Continue, Cancel, Buy Reveal...), read from the game's objects.</summary>
         protected List<NavItem> Buttons()
         {

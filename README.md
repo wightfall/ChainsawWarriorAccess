@@ -200,13 +200,30 @@ announcement off in F2 silences only its speech: its sound cue and its line in t
 
 ### Cards and equipment
 
-The game shows two cards at a time in a carousel. The mod lists **all** cards of the choice instead:
-move with Up/Down, press **I** for the whole card. In the equipment shop, Enter buys a card or puts it back
-(with the reason when the game refuses: not enough points, only one gun, only one heavy weapon, 13 cards at most),
-and Left/Right switch between the tabs (Clothing, Devices, Guns, Hand-to-hand, Heavy weapons, Special).
-On Medium and Hard ("Classic version") difficulty the shop cards are face down, and the mod says only what a sighted
-player can see; on Medium, the **Buy Reveal (2 Points)** button turns them face up.
-When choosing one card (a weapon to shoot with, an item to use, an enemy to fight), Enter chooses at once.
+The game shows two cards at a time in a carousel. The mod lists **all** cards of the choice instead: move with
+Up/Down or Tab/Shift+Tab, Home/End for the first and last item, Page Up/Page Down between the question, the cards, the
+tabs and the buttons, or a letter to jump to a card; press **I** for the whole card. F1 says the keys of the card
+screen you are on.
+
+- **The equipment shop:** Enter or Space buys a card or puts it back. When the game refuses, the mod plays the
+  unavailable sound and says why: not enough points, only one gun, only one heavy weapon, 13 cards at most, or special
+  cards, which cannot be bought. Left/Right switch between the tabs (Clothing, Devices, Guns, Hand-to-hand, Heavy
+  weapons, Special), and **P** says the points and items left. On Medium and Hard ("Classic version") difficulty the
+  shop cards are face down, and the mod says only what a sighted player can see; on Medium, the **Buy Reveal (2
+  Points)** button turns them face up.
+- **A dump:** only the dump's kind of card is offered. Enter or Space takes a card or puts it back, then press
+  Continue; Left/Right say that only this kind can be taken, P says the items left.
+- **Choosing one card** (a weapon to shoot with, an item to use, an enemy to fight): Enter chooses at once, Space only
+  selects. Two choices that cannot be undone take a second Enter on the same card: the first Enter selects the card
+  and says what the second will do. They are discarding an item, and going on from the Remote Camera's look at the
+  next cards. Where the game has tabs on your own cards (dropping, refilling or reloading an item), Left/Right switch
+  them; elsewhere P and Left/Right are not used on these screens (P jumps to a card like any letter).
+- **Your equipment cards screen** (Shift+E on the board) only shows your cards: they are read, nothing is chosen.
+- The question of a picker is always the current one, also where the game leaves an old one on screen (reloading a
+  weapon, attaching a C.A.T.S after choosing it) or shows the C.A.T.S question by mistake (using an item on a cleared
+  card).
+- On the enemy picker the game's highlight follows the card you are on (when it is one of the two on screen), so
+  anyone watching sees it.
 
 Guns list the score needed with 2 dice against each kind of target, already adjusted for your marksmanship
 and a CATS sight, as printed on the card.
