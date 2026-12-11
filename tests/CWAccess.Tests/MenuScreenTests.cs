@@ -257,6 +257,10 @@ namespace CWAccess.Tests
             Assert.Equal(Loc.Get("end_score_final", 85, 120, Loc.Get("end_score_wounds", 30) + ", " + Loc.Get("end_score_venom", 5)), said);
             string zero = EndScore.Describe(new EndScore.Result { Shown = 10, Final = 0, Wounds = 40 });
             Assert.EndsWith(Loc.Get("end_score_zero"), zero);
+            // The end screen takes a result only for the score it shows.
+            Assert.True(EndGameScreen.ShowsScore("Score: 120", 120));
+            Assert.False(EndGameScreen.ShowsScore("Score: 150", 5));
+            Assert.False(EndGameScreen.ShowsScore(null, 0));
         }
 
         /// <summary>Buttons without a caption get the mod's name; texts that are only punctuation are left out.</summary>
