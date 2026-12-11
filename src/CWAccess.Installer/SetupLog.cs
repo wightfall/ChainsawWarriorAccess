@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -52,6 +53,16 @@ namespace CWAccess.Installer
             }
         }
 
+        /// <summary>
+        /// The time now in format, always in the Gregorian calendar: with Windows set to Thai, DateTime.ToString writes the
+        /// Buddhist year (2569 for 2026), and a bug report's log must say when it was written in the same calendar
+        /// everywhere.
+        /// </summary>
+        public static string Stamp(string format)
+        {
+            return DateTime.Now.ToString(format, CultureInfo.InvariantCulture);
+        }
+
         public static void Write(string line)
         {
             lock (Gate)
@@ -68,10 +79,10 @@ namespace CWAccess.Installer
                         if (info.Exists && info.Length > MaxSize) info.Delete();
                         sb.Append(Environment.NewLine).Append("Chainsaw Warrior Access Setup ")
                           .Append(Versions.Show(typeof(SetupLog).Assembly.GetName().Version)).Append(", ")
-                          .Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")).Append(", arguments: ")
+                          .Append(Stamp("yyyy-MM-dd HH:mm:ss")).Append(", arguments: ")
                           .Append(string.Join(" ", Environment.GetCommandLineArgs().Skip(1).ToArray())).Append(Environment.NewLine);
                     }
-                    sb.Append(DateTime.Now.ToString("HH:mm:ss")).Append(' ').Append(line).Append(Environment.NewLine);
+                    sb.Append(Stamp("HH:mm:ss")).Append(' ').Append(line).Append(Environment.NewLine);
                     File.AppendAllText(path, sb.ToString(), new UTF8Encoding(false));
                 }
                 catch (Exception)
