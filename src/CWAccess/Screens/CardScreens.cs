@@ -131,36 +131,18 @@ namespace CWAccess.Screens
             options.SkipNames.Add("Button_ArrowRight");
             backButtons = new[] { "Button_Cancel" };
             backHelp = "keys_back_cancel";
+            // GenericScreen then starts on the first item, unless the game's question box over this screen (the shop's
+            // Buy Reveal) just closed: then on the item the focus was on. InitialFocus tells the two apart.
+            focusFirstItem = true;
         }
 
         public override int InitialFocus(List<NavItem> items)
         {
+            // Back from the question box: on Buy Reveal again after No (after Yes the button is gone).
+            int back = base.InitialFocus(items);
+            if (back > 0) return back;
             int i = items.FindIndex(IsCard);
             return i >= 0 ? i : 0;
-        }
-
-        /// <summary>The Cancel button Escape presses now, or null (asked without Unity's "== null", so tests can ask too).</summary>
-        private GameObject CancelButton()
-        {
-            foreach (string b in backButtons)
-            {
-                GameObject go = UnityObj.FindChild(root, b);
-                if (UIScan.IsEnabled(go)) return go;
-            }
-            return null;
-        }
-
-        public override bool Back()
-        {
-            GameObject go = CancelButton();
-            if ((object)go == null) return false;
-            ClickPatches.Click(go);
-            return true;
-        }
-
-        public override string BackHelp()
-        {
-            return (object)CancelButton() != null ? Loc.Get(backHelp) : null;
         }
 
         /// <summary>The screen's buttons (Continue, Cancel, Buy Reveal...), read from the game's objects.</summary>
@@ -665,6 +647,7 @@ namespace CWAccess.Screens
 
         public override void OnEnter()
         {
+            base.OnEnter();
             shownCards = CardsSignature();
             armed = null;
         }
@@ -686,6 +669,7 @@ namespace CWAccess.Screens
         /// </summary>
         public override void Tick()
         {
+            base.Tick();
             long now = CardsSignature();
             if (now == shownCards) return;
             shownCards = now;
@@ -865,6 +849,7 @@ namespace CWAccess.Screens
 
         public override void OnEnter()
         {
+            base.OnEnter();
             armed = null;
             highlightSet = false;
         }
@@ -899,6 +884,7 @@ namespace CWAccess.Screens
         /// <summary>The game's highlight follows the focus, so anyone watching sees the card being read.</summary>
         public override void Tick()
         {
+            base.Tick();
             NavItem f = Navigator.Focused;
             StatsCardBase focused = f != null && f.Key != null && cardOfItem.TryGetValue(f.Key, out StatsCardBase c) ? c : null;
             Highlight(CardRules.HighlightTarget(focused, Selected));
