@@ -161,8 +161,9 @@ namespace CWAccess
         }
 
         /// <summary>
-        /// Keys that press something of the game: Enter, Space and 1 to 4 (a button, a choice), Escape and Backspace (a
-        /// back button, the pause menu), Shift+E (the equipment cards screen).
+        /// Keys that press something of the game: Enter, Space and 1 to 4 (a button, a choice), F (the card on the game
+        /// board, whose state may still allow it while the board fades out), Escape and Backspace (a back button, the
+        /// pause menu), Shift+E (the equipment cards screen).
         /// </summary>
         internal static bool Presses(KeyCode key, bool shift)
         {
@@ -181,6 +182,7 @@ namespace CWAccess
                 case KeyCode.Keypad2:
                 case KeyCode.Keypad3:
                 case KeyCode.Keypad4:
+                case KeyCode.F:
                     return true;
                 case KeyCode.E:
                     return shift;

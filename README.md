@@ -105,9 +105,9 @@ mod and the sound cues (Up/Down to go through it, Enter on a cue plays it, Escap
 close).
 
 While the game fades from one screen to the next, a press would land on the screen that is going away. So until the
-new screen is there, the keys that press something (Enter, Space, 1 to 4, Escape, Backspace and Shift+E) do nothing
-and the mod says "One moment, the screen is changing."; press the key again when the new screen is announced. The
-mod's own lists (Shift+F1, F2, the equipment list and the game log) work as usual.
+new screen is there, the keys that press something (Enter, Space, 1 to 4, F, Escape, Backspace and Shift+E) do
+nothing and the mod says "One moment, the screen is changing."; press the key again when the new screen is announced.
+The mod's own lists (Shift+F1, F2, the equipment list and the game log) work as usual.
 
 ### Everywhere
 
