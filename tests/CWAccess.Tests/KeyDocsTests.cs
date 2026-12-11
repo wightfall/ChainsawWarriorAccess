@@ -154,15 +154,22 @@ namespace CWAccess.Tests
                 if (AccessController.Handles(k)) check(k.ToString(), NamesOf(k, screenKey: false));
             }
             // The keys of single screens (the board's letters, the shop's arrows), in the screens' code.
+            var screenKeys = new HashSet<KeyCode>();
             foreach (string path in Directory.GetFiles(TestPaths.ModSource, "*.cs", SearchOption.AllDirectories))
             {
                 if (path.Contains("\\obj\\") || path.Contains("\\bin\\") || Path.GetFileName(path) == "AccessController.cs") continue;
                 foreach (Match m in Regex.Matches(File.ReadAllText(path), "(?:case\\s+|key\\s*==\\s*)KeyCode\\.(\\w+)"))
                 {
                     var k = (KeyCode)Enum.Parse(typeof(KeyCode), m.Groups[1].Value);
+                    // "No key", as in a list no key opened.
+                    if (k == KeyCode.None) continue;
+                    screenKeys.Add(k);
                     check(k + " (" + Path.GetFileName(path) + ")", NamesOf(k, screenKey: true));
                 }
             }
+            // The board's letters were found: the search above still matches how the screens are written.
+            Assert.Contains(KeyCode.F, screenKeys);
+            Assert.Contains(KeyCode.L, screenKeys);
             Assert.True(missing.Count == 0, "Keys missing from the README or Shift+F1: " + string.Join("; ", missing));
         }
 

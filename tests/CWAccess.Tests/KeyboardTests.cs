@@ -165,23 +165,29 @@ namespace CWAccess.Tests
             Assert.Contains(Loc.Get("panel_closed"), Spoken);
         }
 
-        /// <summary>F2 opens the mod settings and F2 again closes them; over the list of keys F2 opens the settings.</summary>
+        /// <summary>
+        /// F2 opens the mod settings and F2 again closes them. Over the list of keys F2 opens the settings on top of it,
+        /// and closing them goes back to that list.
+        /// </summary>
         [Fact]
         public void F2OpensTheSettingsAndClosesThemAgain()
         {
-            Show("One", "Two");
-            Key(KeyCode.F1, shift: true);
+            TestMenu menu = Show("One", "Two");
             Key(KeyCode.F2);
             InfoPanel settings = InfoPanel.Current;
             Assert.NotNull(settings);
             Assert.False(settings.IsKeyList);
             Assert.Equal(SettingsPanel.Build().Count, Navigator.Items.Count);
             Assert.StartsWith(Loc.Get("panel_settings"), LastSpoken);
-
             Key(KeyCode.F2);
             Assert.Null(InfoPanel.Current);
+            Assert.Same(menu, Navigator.Context);
+
+            Key(KeyCode.F1, shift: true);
             Key(KeyCode.F2);
-            Assert.NotNull(InfoPanel.Current);
+            Assert.False(InfoPanel.Current.IsKeyList);
+            Key(KeyCode.F2);
+            Assert.True(InfoPanel.Current.IsKeyList);
         }
 
         /// <summary>F5 says the screen and the focused item again.</summary>
