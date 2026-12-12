@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using CWAccess.Game;
 using CWAccess.Nav;
@@ -6,9 +7,14 @@ using UnityEngine;
 
 namespace CWAccess
 {
-    /// <summary>Ctrl+Shift+D: writes the current screen's object tree to the BepInEx log (for fixing labels).</summary>
+    /// <summary>
+    /// Ctrl+Shift+D, and the debug commands dump and dumpgo: write the current screen's object tree (or one object's) to
+    /// the mod's log, CWAccess\CWAccess.log, for fixing labels. Both call into Unity: never copied into their callers,
+    /// so the code that calls them still runs in the tests.
+    /// </summary>
     internal static class Diagnostics
     {
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public static void DumpScreen()
         {
             var sb = new StringBuilder();
@@ -31,12 +37,19 @@ namespace CWAccess
             Speaker.Say(Loc.Get("dump_done"));
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         public static void DumpObject(string name)
         {
-            var sb = new StringBuilder();
             GameObject go = GameObject.Find(name);
-            sb.AppendLine("=== Object dump: " + name + (go == null ? " (not found)" : string.Empty));
-            if (go != null) Dump(go.transform, 0, sb);
+            if (go == null)
+            {
+                // GameObject.Find sees only objects that are shown.
+                Log.Warn("dumpgo: no shown object " + name);
+                return;
+            }
+            var sb = new StringBuilder();
+            sb.AppendLine("=== Object dump: " + name);
+            Dump(go.transform, 0, sb);
             Log.Info(sb.ToString());
         }
 

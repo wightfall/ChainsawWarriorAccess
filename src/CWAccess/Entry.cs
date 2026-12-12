@@ -8,7 +8,7 @@ namespace CWAccess
     /// <summary>Started by CWAccess.Boot when the game opens its first screen.</summary>
     public static class Entry
     {
-        public const string Version = "0.3.7";
+        public const string Version = "0.3.8";
 
         internal static string ModDir;
         private static bool initialised;
@@ -23,15 +23,8 @@ namespace CWAccess
             Settings.Load(modDir);
             Loc.Init(modDir, Settings.Language.Value);
             Speaker.Initialize(modDir);
-            try
-            {
-                new Harmony("cwaccess.chainsawwarrior").PatchAll(typeof(Entry).Assembly);
-                Log.Info("Harmony patches applied");
-            }
-            catch (Exception e)
-            {
-                Log.Error("Patching failed: " + e);
-            }
+            // One class at a time: a patch that no longer fits the game costs only its own feature.
+            CWAccess.Patches.Patcher.ApplyAll();
             var go = new GameObject("CWAccess");
             UnityEngine.Object.DontDestroyOnLoad(go);
             go.AddComponent<ModBehaviour>();
@@ -57,23 +50,23 @@ namespace CWAccess
                 if (level != scene)
                 {
                     scene = level;
-                    collectAt = Time.realtimeSinceStartup + 2f;
+                    collectAt = Clock.Now + 2f;
                 }
-                if (collectAt > 0f && Time.realtimeSinceStartup >= collectAt)
+                if (collectAt > 0f && Clock.Now >= collectAt)
                 {
                     collectAt = 0f;
                     Game.GameText.CollectScene();
                 }
-                Speaker.Tick(Time.realtimeSinceStartup);
+                Speaker.Tick(Clock.Now);
                 // A language file in use was saved: it is already reloaded; say so.
-                if (Loc.WatchFiles(Time.realtimeSinceStartup)) Speaker.Queue(Loc.Get("lang_reloaded", Loc.LanguageName));
+                if (Loc.WatchFiles(Clock.Now)) Speaker.Queue(Loc.Get("lang_reloaded", Loc.LanguageName));
                 AccessController.Update();
             }
             catch (Exception e)
             {
                 Log.Error("Update: " + e);
             }
-            if (started != 0) Perf.Frame(started, Time.realtimeSinceStartup);
+            if (started != 0) Perf.Frame(started, Clock.Now);
         }
 
         private void OnApplicationQuit()

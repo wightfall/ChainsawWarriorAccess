@@ -11,6 +11,9 @@ namespace CWAccess.Nav
     /// </summary>
     internal static class KeyHelp
     {
+        /// <summary>In a list of this many items or fewer, F1 does not mention jumping by letter.</summary>
+        private const int FewItems = 3;
+
         public static void SayScreen(ScreenContext ctx)
         {
             Speaker.Say(ScreenText(ctx, Navigator.Items));
@@ -56,16 +59,25 @@ namespace CWAccess.Nav
             if (switches) lines.Add(Loc.Get("keys_switch"));
             if (adjust) lines.Add(Loc.Get("keys_adjust"));
             if (details) lines.Add(Loc.Get("keys_details"));
-            if (letters && items.Count > 3) lines.Add(Loc.Get("keys_letters"));
+            if (letters && items.Count > FewItems) lines.Add(Loc.Get("keys_letters"));
             return lines;
         }
 
-        /// <summary>The keys of a list panel: its own help text, or the keys of its items and Escape to close.</summary>
+        /// <summary>
+        /// The keys of a list panel: its own help text, or the keys of its items and Escape to close. Letters jump in these
+        /// lists too: a list long enough for them says so, before its last line (how to close it).
+        /// </summary>
         internal static List<string> ForPanel(string help, IList<NavItem> items)
         {
-            if (help != null) return Lines(help);
-            List<string> lines = ForItems(items, letters: false);
-            lines.Add(Loc.Get("keys_back_close"));
+            if (help == null)
+            {
+                List<string> own = ForItems(items, letters: true);
+                own.Add(Loc.Get("keys_back_close"));
+                return own;
+            }
+            List<string> lines = Lines(help);
+            string letters = Loc.Get("keys_letters");
+            if (items != null && items.Count > FewItems && !lines.Contains(letters)) lines.Insert(Math.Max(0, lines.Count - 1), letters);
             return lines;
         }
 
@@ -83,7 +95,7 @@ namespace CWAccess.Nav
 
         public static void ShowAll(ScreenContext ctx)
         {
-            if (ctx is InfoPanel) InfoPanel.Close();
+            // Over another list it goes on top of it, and closing it goes back there; Shift+F1 again closes it.
             InfoPanel.Open(() => Loc.Get("panel_all_keys"), AllKeysItems(), help: "help_panel_keys");
         }
 

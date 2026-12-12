@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
@@ -6,7 +7,8 @@ using System.Windows.Forms;
 namespace CWAccess.Installer
 {
     /// <summary>
-    /// Command line: [--install] [--uninstall] [--quiet] [--game "folder"] [--mod-language code] [--start-game].
+    /// Command line: [--install] [--uninstall] [--quiet] [--game "folder"] [--mod-language code] [--start-game], each also
+    /// written /install or -install (and --quiet as /s, -s or --s), in any case. README, "How the setup works", lists them.
     /// --quiet works without a window: installs the built-in package (or uninstalls with --uninstall).
     /// </summary>
     public sealed class Options
@@ -15,7 +17,10 @@ namespace CWAccess.Installer
         public bool Uninstall;
         public bool Quiet;
         public bool StartGame;
+
+        /// <summary>The folder given with --game: empty when --game came without one (then no game folder is used).</summary>
         public string GameDir;
+
         public string ModLanguage;
 
         public static Options Parse(string[] args)
@@ -31,10 +36,134 @@ namespace CWAccess.Installer
                 else if (a == "--uninstall") o.Uninstall = true;
                 else if (a == "--quiet" || a == "--s" || a == "-s") o.Quiet = true;
                 else if (a == "--start-game") o.StartGame = true;
-                else if (a == "--game" && i + 1 < args.Length) o.GameDir = args[++i].Trim('"');
+                // A --game without its folder must not turn into "find the game": quiet mode would patch another copy.
+                else if (a == "--game") o.GameDir = i + 1 < args.Length ? args[++i].Trim('"') : string.Empty;
                 else if (a == "--mod-language" && i + 1 < args.Length) o.ModLanguage = args[++i].Trim('"');
             }
             return o;
+        }
+    }
+
+    /// <summary>The exit codes of quiet mode (README, "How the setup works", lists them).</summary>
+    public static class ExitCode
+    {
+        /// <summary>Done, also when there was nothing to uninstall.</summary>
+        public const int Done = 0;
+
+        /// <summary>Any other error: the reason is printed and in the setup log.</summary>
+        public const int Failed = 1;
+
+        /// <summary>The game was not found, or the --game folder has no CWSteamPC.exe.</summary>
+        public const int NoGame = 2;
+
+        /// <summary>The game is running.</summary>
+        public const int GameRunning = 3;
+
+        /// <summary>Nothing to install: no built-in package, and the mod's files are not in the game folder.</summary>
+        public const int NoPackage = 4;
+
+        /// <summary>Windows did not allow writing to the game folder: run the setup as administrator.</summary>
+        public const int AccessDenied = 5;
+    }
+
+    /// <summary>
+    /// What quiet mode uses besides the game folder: finding the game, whether it runs, the built-in package, this
+    /// program's file, Steam and the output. Tests replace them, so quiet mode runs on a fake game folder in a temporary
+    /// folder and never finds, patches or starts the real game.
+    /// </summary>
+    public sealed class QuietHost
+    {
+        public Func<IEnumerable<string>, string> FindGame = extra => ModInstaller.FindGame(extra);
+        public Func<bool> GameRunning = ModInstaller.GameRunning;
+        public Func<Stream> OpenPackage = () => typeof(QuietHost).Assembly.GetManifestResourceStream("payload.zip");
+        public string SetupPath = Application.ExecutablePath;
+        public Func<bool, bool> StartGame = ModInstaller.StartGame;
+        public Action<string> Print = Console.WriteLine;
+    }
+
+    /// <summary>
+    /// The setup without a window (--quiet): installs or updates from the built-in package, or uninstalls with
+    /// --uninstall (the player's settings are kept). Its lines are in English, printed and written to the setup log.
+    /// </summary>
+    public static class QuietMode
+    {
+        public static int Run(Options o, QuietHost host)
+        {
+            Action<string> say = line =>
+            {
+                SetupLog.Write(line);
+                try
+                {
+                    host.Print(line);
+                }
+                catch (Exception)
+                {
+                    // No console to print to: the log has the line.
+                }
+            };
+            try
+            {
+                string game = ModInstaller.ResolveGameFolder(o.GameDir, host.SetupPath, host.FindGame);
+                if (game == null)
+                {
+                    say(o.GameDir == null ? "Chainsaw Warrior was not found. Give its folder with --game \"folder\"."
+                        : o.GameDir.Length == 0 ? "--game needs the game's folder after it. Nothing was changed."
+                        : "Not a Chainsaw Warrior folder (it has no " + ModInstaller.GameExe + "): " + o.GameDir + ". Nothing was changed.");
+                    return ExitCode.NoGame;
+                }
+                if (host.GameRunning())
+                {
+                    say("Chainsaw Warrior is running. Close it, then run the setup again.");
+                    return ExitCode.GameRunning;
+                }
+                say("Game folder: " + game);
+                var inst = new ModInstaller(game) { RunningProgram = host.SetupPath };
+                if (o.Uninstall)
+                {
+                    if (inst.HasModFiles) inst.Uninstall(keepSettings: true, report: say);
+                    else say("Nothing to uninstall: the mod is not in this game folder.");
+                    return ExitCode.Done;
+                }
+                if (o.ModLanguage != null && !ModInstaller.IsLanguageCode(o.ModLanguage))
+                {
+                    say("Not a language code: " + o.ModLanguage + ". Nothing was changed.");
+                    return ExitCode.Failed;
+                }
+                using (Stream package = host.OpenPackage())
+                {
+                    if (package != null)
+                    {
+                        inst.Install(package, say);
+                        inst.InstallUpdaterCopy(host.SetupPath);
+                    }
+                    else if (Directory.Exists(inst.ModDir))
+                    {
+                        // A setup built without the package (a developer build): the mod's files are already in place, only
+                        // the loader is needed.
+                        inst.SetUpLoader(say);
+                    }
+                    else
+                    {
+                        say("Nothing to install: this setup has no built-in package, and the mod's files are not in the game folder.");
+                        return ExitCode.NoPackage;
+                    }
+                }
+                if (o.ModLanguage != null) inst.WriteLanguage(o.ModLanguage);
+                if (o.StartGame) host.StartGame(true);
+                say("Done.");
+                return ExitCode.Done;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                say(e.Message + " Run the setup as administrator.");
+                return ExitCode.AccessDenied;
+            }
+            catch (Exception e)
+            {
+                say(e.Message);
+                SetupLog.Write(e.ToString());
+                return ExitCode.Failed;
+            }
         }
     }
 
@@ -55,63 +184,23 @@ namespace CWAccess.Installer
                 }
             };
             Options options = Options.Parse(args);
-            if (options.Quiet) return Quiet(options);
+            if (options.Quiet) return QuietMode.Run(options, new QuietHost());
             try
             {
-                string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
-                string game = options.GameDir != null && ModInstaller.IsGameFolder(options.GameDir) ? options.GameDir : ModInstaller.FindGame(new[] { exeDir, Path.GetDirectoryName(exeDir) });
+                string game = ModInstaller.ResolveGameFolder(options.GameDir, Application.ExecutablePath);
                 SetupText.Init(game);
                 if (options.ModLanguage != null) SetupText.Use(game, options.ModLanguage);
+                // A translator finds in the log which lines of their file the window shows in English, and why.
+                SetupLog.CheckLanguage(game, SetupText.Current);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // English
+                SetupLog.Write("The setup's language could not be read, English is used: " + e.Message);
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm(options));
             return 0;
-        }
-
-        /// <summary>Exit codes: 0 done, 2 game not found, 3 game running, 4 no built-in package, 1 other error.</summary>
-        private static int Quiet(Options o)
-        {
-            try
-            {
-                string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
-                string game = o.GameDir != null && ModInstaller.IsGameFolder(o.GameDir) ? o.GameDir : ModInstaller.FindGame(new[] { exeDir, Path.GetDirectoryName(exeDir) });
-                if (game == null) return 2;
-                if (ModInstaller.GameRunning()) return 3;
-                var inst = new ModInstaller(game);
-                if (o.Uninstall)
-                {
-                    inst.Uninstall(keepSettings: true, report: Console.WriteLine);
-                    return 0;
-                }
-                Stream payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip");
-                if (payload != null)
-                {
-                    using (payload) inst.Install(payload, Console.WriteLine);
-                    inst.InstallUpdaterCopy(Application.ExecutablePath);
-                }
-                else if (Directory.Exists(inst.ModDir))
-                {
-                    // Run from an extracted release zip: the files are already in place, only the loader is needed.
-                    inst.SetUpLoader(Console.WriteLine);
-                }
-                else
-                {
-                    return 4;
-                }
-                if (o.ModLanguage != null) inst.WriteLanguage(o.ModLanguage);
-                if (o.StartGame) ModInstaller.StartGame(pressPlay: true);
-                return 0;
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-                return 1;
-            }
         }
     }
 }

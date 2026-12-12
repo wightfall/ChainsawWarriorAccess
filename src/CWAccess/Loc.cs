@@ -16,7 +16,13 @@ namespace CWAccess
         private static readonly Dictionary<string, string> texts = new Dictionary<string, string>
         {
             ["mod_loaded"] = "Chainsaw Warrior Access loaded. Press F1 for keys.",
+            ["mod_patches_failed"] = "Some features of the mod could not start. CWAccess.log in the CWAccess folder says which.",
             ["speech_using"] = "Speech through {0}.",
+            ["speech_backend_nvda"] = "NVDA",
+            ["speech_backend_helper"] = "JAWS or the Windows voice",
+            ["speech_backend_jaws"] = "JAWS",
+            ["speech_backend_sapi"] = "the Windows voice",
+            ["speech_backend_none"] = "nothing: no voice was found",
             ["lang_reloaded"] = "Language file reloaded: {0}.",
             ["dump_done"] = "Screen written to the log.",
             ["and"] = "and",
@@ -37,6 +43,7 @@ namespace CWAccess
             ["edge_bottom"] = "Bottom.",
             ["no_back"] = "No way back from here.",
             ["no_item_letter"] = "Nothing starting with {0}.",
+            ["wait_fade"] = "One moment, the screen is changing.",
 
             // Screens
             ["screen_GTNSplash"] = "Splash screen. Press any key to continue.",
@@ -50,16 +57,26 @@ namespace CWAccess
             ["screen_Achievement"] = "Achievements and best scores",
             ["screen_LoadScene"] = "Loading",
             ["screen_SteamError"] = "Steam error",
+            ["screen_SteamError_hint"] = "The game could not reach Steam. Make sure Steam is running and you are signed in, then start the game again from Steam.",
+            ["screen_SteamError_quit"] = "Close the game",
             ["screen_MotionComic"] = "Intro comic",
             ["screen_board"] = "Game board",
             ["screen_Equipment"] = "Equipment cards",
             ["screen_EquipmentSelection"] = "Choose a card",
             ["screen_Pause"] = "Paused",
             ["screen_CardSelect"] = "Choose an enemy",
-            ["screen_EndGame"] = "Game over",
+            ["screen_EndGame"] = "Game finished",
+            ["end_score_final"] = "Final score: {0}. The screen shows {1}, the score before the end of game changes: {2}.",
+            ["end_score_time"] = "time bonus plus {0}",
+            ["end_score_wounds"] = "wounds lost minus {0}",
+            ["end_score_venom"] = "venom minus {0}",
+            ["end_score_radiation"] = "radiation minus {0}",
+            ["end_score_zero"] = "The score cannot go below 0.",
             ["screen_Confirm"] = "Question",
             ["comic_intro"] = "The story is told in pictures, described here. Wait for each scene to finish, then press Enter on Next, or Escape to skip the comic. The first item of the list repeats the description.",
+            ["comic_intro_plain"] = "The story is told in pictures, which are not described: the setting to describe them is off. Wait for each scene to finish, then press Enter on Next, or Escape to skip the comic.",
             ["comic_scene_done"] = "Scene {0} finished. Next scene available.",
+            ["comic_last_done"] = "Scene 5 finished. Press Enter on Continue to start the game.",
             ["comic_scene_title"] = "Scene {0} of 5: {1}",
             ["comic_scene_1"] = "A ruined, futuristic New York under a sky full of smoke. In a dim room a battle-scarred veteran, our hero, sits slumped in a chair with a drink, watching a news report on a big wall screen. An officer in a peaked cap and dark green uniform steps through the door. Officer: Sir, the Colonel sent me. Hero: I'm not interested. Officer: He says you owe him a big favour. Hero, to himself: You don't have to remind me, not after all these years.",
             ["comic_scene_2"] = "The hero remembers, in cold green flashback pictures. Closing months of the war. Enemy territory. Something went badly wrong. A soldier is blown off his feet by an explosion. I'd been injured before, but this time... A torn body lies on an operating table among machines. They rebuilt me. Made me... more than a man. A cybernetic body, wired and bolted. Took away my fear, just cut it out. Sent me back again and again... after all those impossible missions, I don't want to know. Back in the room, the officer: Stow it soldier! Where's Miller?",
@@ -72,9 +89,9 @@ namespace CWAccess
             ["obj_Button_Equipment"] = "Equipment",
             ["obj_Button_Options"] = "Options",
             ["obj_Button_Achievements"] = "Achievements and best scores",
-            ["obj_Button_Twitter"] = "Twitter, opens web page",
-            ["obj_Button_Facebook"] = "Facebook, opens web page",
-            ["obj_Button_Chainsaw_Warrior_LOTN"] = "Chainsaw Warrior: Lords of the Night on Steam, opens web page",
+            ["obj_Button_Twitter"] = "Twitter, opens a web page",
+            ["obj_Button_Facebook"] = "Facebook, opens a web page",
+            ["obj_Button_Chainsaw_Warrior_LOTN"] = "Chainsaw Warrior: Lords of the Night on Steam, opens a web page",
             ["obj_Button_ArrowLeft"] = "Previous card",
             ["obj_Button_ArrowRight"] = "Next card",
 
@@ -92,6 +109,7 @@ namespace CWAccess
             ["no_action"] = "No choice {0}.",
             ["cannot_turn"] = "The card cannot be turned now.",
             ["no_dice_yet"] = "No dice rolled yet.",
+            ["no_message"] = "No message.",
             ["not_in_game"] = "Not in a game.",
             ["hint_continue"] = "Press Continue to confirm.",
 
@@ -111,6 +129,7 @@ namespace CWAccess
             ["category_S"] = "Special",
             ["card_room_unknown"] = "unknown room",
             ["card_face_down"] = "The card is face down.",
+            ["card_warning"] = "{0} warning: use it before you turn over the card",
             ["card_none"] = "No card.",
             ["card_enemy"] = "{0}, {1}",
             ["card_enemy_plain"] = "{0}, enemy",
@@ -118,7 +137,7 @@ namespace CWAccess
             ["card_trap"] = "Trap: {0}",
             ["card_trap_short"] = "Trap: {0}",
             ["card_rating"] = "Hand-to-hand rating {0}",
-            ["card_can_escape"] = "You can escape from it",
+            ["card_can_escape"] = "You can escape from it after the first round of the fight",
             ["card_no_escape"] = "No escape",
             ["card_enemies_left"] = "{0} enemies here",
             ["card_also_here"] = "Also here: {0}",
@@ -131,6 +150,7 @@ namespace CWAccess
             ["card_hidden"] = "Face-down card {0} of {1}, {2}, cost {3}",
             ["card_buy"] = "{0}, cost {1}, {2} of {3}",
             ["card_pick"] = "{0}, {1} of {2}",
+            ["card_confirm_peek"] = "Press Enter again to stop looking at these cards and go on.",
             ["cards_in_category"] = "{0}: {1} cards",
             ["cards_in_category_one"] = "{0}: 1 card",
             ["tab"] = "{0} tab, {1} points each",
@@ -140,8 +160,13 @@ namespace CWAccess
             ["opt_tutorial"] = "Replay tutorial",
             ["opt_new_equipment"] = "New equipment cards",
             ["tab_one"] = "{0} tab, 1 point each",
+            ["tab_own"] = "{0} tab",
             ["tab_current"] = "current",
             ["slot"] = "Slot {0}: {1}",
+            ["save_done"] = "Game saved in slot {0}.",
+            ["save_replaced"] = "Game saved in slot {0}, in place of the old save.",
+            ["load_empty"] = "Slot {0} is empty: there is no game to load.",
+            ["load_failed"] = "The game in slot {0} could not be loaded.",
             ["obj_Button_Select"] = "Show the cards you selected",
             ["cards_face_down"] = "Cards are face down on this difficulty",
             ["cards_selected_list"] = "Your selected cards",
@@ -154,6 +179,8 @@ namespace CWAccess
             ["buy_one_gun"] = "You can have only one gun.",
             ["buy_one_heavy"] = "You can have only one heavy weapon.",
             ["buy_no_points"] = "Not enough points.",
+            ["eq_ask_reload"] = "Choose the weapon to reload with a spare clip.",
+            ["eq_confirm_discard"] = "Press Enter again to discard {0}.",
 
             ["type_Zombie"] = "zombie",
             ["type_ChaosAgent"] = "chaos agent",
@@ -175,7 +202,7 @@ namespace CWAccess
             ["eq_uses"] = "{0} of {1} uses left",
             ["eq_clips"] = "{0} spare clips",
             ["eq_cats_on"] = "with CATS",
-            ["eq_scrambled"] = "scrambled for {0} more turns",
+            ["eq_scrambled"] = "scrambled for another {0} of game time",
             ["eq_cost"] = "Cost {0} points",
             ["eq_electrical"] = "electrical",
             ["eq_cats_attached"] = "CATS sight attached",
@@ -212,10 +239,12 @@ namespace CWAccess
             ["stat_hthmod_change"] = "Hand-to-hand modifier {0}",
             ["stat_marksman_change"] = "Marksmanship {0}",
             ["stat_reflex_change"] = "Reflexes {0}",
+            ["stat_skill_change"] = "Skill: {0}",
             ["stat_points_change"] = "Equipment points {0}",
             ["stat_rolled"] = "{0}: {1}",
             ["time_left_day"] = "{0} left",
             ["time_left_night"] = "{0} left, night",
+            ["night_falls"] = "Night has fallen, {0} left",
             ["deck_one"] = "deck one",
             ["deck_two"] = "deck two",
             ["deck_position"] = "{0}, card {1} of {2}",
@@ -224,6 +253,7 @@ namespace CWAccess
             ["difficulty_GD_Easy"] = "Easy",
             ["difficulty_GD_Medium"] = "Medium",
             ["difficulty_GD_Classic"] = "Classic",
+            ["status_difficulty"] = "Difficulty: {0}",
             ["skill_ST_Marksman"] = "Marksman",
             ["skill_ST_Endurance"] = "Endurance",
             ["skill_ST_Reflexes"] = "Agility",
@@ -252,12 +282,12 @@ namespace CWAccess
             ["set_log"] = "Write speech to the log file",
 
             // Help
-            ["help_menu"] = "Up and Down arrows, or Tab: move through the screen.\nHome and End: first and last item.\nEnter or Space: press the button.\nLeft and Right arrows: change a slider.\nI: details of the item.\nEscape or Backspace: back.\nA letter: jump to the next item starting with it.",
-            ["help_cards"] = "Up and Down arrows: move through the cards and buttons.\nWhen buying equipment: Enter or Space on a card buys it or puts it back; press Continue when done.\nWhen choosing one card (a weapon, an item, an enemy): Enter on a card chooses it at once; Space only selects it.\nI: everything printed on the card.\nLeft and Right arrows: previous or next kind of equipment, where the screen has tabs.\nP: points and items left.\nEscape: back without choosing.",
-            ["help_board"] = "Up and Down arrows: move through message, choices, card, status and menus.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment; Shift+E: open the equipment cards screen.\nL: game log.\nI: details of the focused item.\nEscape: pause menu.",
-            ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape: close the list.",
-            ["help_global"] = "F1: say the keys of this screen.\nShift+F1: every key of the mod and the sound cues.\nF2: mod settings.\nF5: say where you are.\nF12: find the screen reader again.\nControl: stop speech.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.",
-            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nEnter: switch a setting on or off; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume or the language.\nI: what a sound cue means.\nEscape: close; changes are saved at once.",
+            ["help_menu"] = "Up and Down arrows: move through the buttons, switches, sliders and texts of the screen.\nEnter or Space: press the button, or switch a checkbox on or off.\nLeft and Right arrows: change a slider.\nI: the details of the focused item, or the item again when it has none.\nEscape or Backspace: back.",
+            ["help_cards"] = "Up and Down arrows, or Tab and Shift+Tab: move through the cards and buttons; Home and End: first and last item.\nEnter or Space on a card in the equipment shop: buy it or put it back; at a dump: take it or put it back; then press Continue.\nEnter on a card when choosing one (a weapon, an item, an enemy): choose it at once; Space: only select it.\nEnter on a card when discarding an item or looking at the Remote Camera's cards: select it; Enter again on the same card: confirm.\nI: everything printed on the card; on your own cards opened with Shift+E the cards are only read.\nLeft and Right arrows: previous or next kind of equipment, where the screen has tabs (the shop, and your own cards when the game lets you switch kinds).\nP: points and items left, in the shop and at a dump; elsewhere P jumps to a card like the other letters.\nEscape or Backspace: back without choosing, where the screen has a Cancel button.",
+            ["help_board"] = "Up and Down arrows, or Tab and Shift+Tab: move through message, choices, card, status and buttons.\nHome and End: first and last item (the message and the pause menu).\nPage Up and Page Down: previous or next group.\nEnter or Space: use the choice.\n1 to 4: use choice 1 to 4 directly.\nF: turn over the card.\nA: say the choices again.\nR: repeat the last message.\nC: describe the card.\nS: full status.\nW: wounds, endurance, venom and radiation.\nH: hand-to-hand, marksmanship, reflexes and skill.\nT: time left.\nN: which card of the deck this is.\nD: last dice roll.\nP: equipment points.\nE: list your equipment (E again closes it); Shift+E: open the equipment cards screen.\nL: game log, newest last (L again closes it).\nI: details of the focused item.\nAnother letter: jump to the next item starting with it.\nEscape or Backspace: pause menu.",
+            ["help_panel"] = "Up and Down arrows: move through the list.\nI: details.\nEscape or Backspace, or the key that opened the list again: close it; a list opened from another list goes back to that list.",
+            ["help_global"] = "F1: say the keys of this screen.\nShift+F1: open or close the list of every key and sound cue.\nF2: open or close the mod settings.\nF5: say where you are.\nF12: find the screen reader again and say which voice speaks.\nControl: stop speech.\nControl+Shift+D: write what is on this screen to the mod's log file, for a bug report.\nUp and Down arrows, Tab and Shift+Tab: previous and next item, in every list; hold an arrow to keep moving.\nHome and End: first and last item, in every list.\nPage Up and Page Down: previous or next group of items; in a long list without groups, 10 items.\nA letter: jump to the next item starting with it, in every list; on the game board only the letters that are not board keys.\nEnter and 1 to 4 on the number pad: the same as Enter and 1 to 4.",
+            ["help_settings"] = "F2 opens the settings.\nUp and Down arrows: move through the settings.\nHome and End: first and last setting.\nEnter or Space: switch a setting on or off, or go to its next value; on a volume, play its sound.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what a sound cue means.\nEscape or Backspace, or F2 again: close the settings; changes are saved at once.",
 
             // Key list (Shift+F1)
             ["panel_all_keys"] = "All keys and sound cues",
@@ -310,45 +340,70 @@ namespace CWAccess
             ["achdesc_ACHIEVEMENT_SEEMS_IRONIC"] = "Kill the Suicide Cultist with an explosive weapon.",
             ["achievement_progress"] = "Achievement progress: {0}, {1} of {2}.",
             ["steam_achievements"] = "Steam achievements: {0} of {1} unlocked",
-            ["actionhelp_AT_Ranged"] = "Shoot with a gun or the Laser Lance: first a Reflexes roll to fire before the enemy reaches you, then 2 dice to hit; the score needed is on the weapon card.",
-            ["actionhelp_AT_Melee"] = "Fight hand-to-hand: each round both sides roll 2 dice and add their hand-to-hand; the loser of a round takes wounds.",
-            ["actionhelp_AT_MeleeTool"] = "Use an item in this hand-to-hand fight, such as a hand-to-hand weapon or the Poison Needle.",
-            ["actionhelp_AT_Lucky"] = "Try a Lucky Shot: roll 1 die. 1 you shoot yourself, 2 your weapon is smashed, 3 you take a wound, 4 you miss, 5 a normal shot, 6 the enemy dies.",
-            ["actionhelp_AT_TrapTool"] = "Use an item that helps against this trap, such as Wirecutters.",
-            ["actionhelp_AT_Item"] = "Use one of your items, such as a first aid kit or a scanner.",
-            ["actionhelp_AT_CATS"] = "Attach the C.A.T.S targeting sight to one of your weapons.",
-            ["actionhelp_AT_DumpItem"] = "Take one equipment card of this dump's kind (13 items at most).",
-            ["actionhelp_AT_DumpClip"] = "Take a spare clip for a weapon you already have.",
-            ["actionhelp_AT_DumpRefil"] = "Refill an item you already have.",
-            ["actionhelp_AT_ExitClip"] = "While re-equipping outside the building: take a spare clip for one of your weapons.",
-            ["actionhelp_AT_ExitRefill"] = "While re-equipping outside the building: refill one of your items.",
-            ["actionhelp_AT_SelectEnemy"] = "Choose which of the enemies here to fight first.",
-            ["actionhelp_AT_Escape"] = "Try to run from the enemy: roll 1 die and reach the score the message gives. If you fail, the fight goes on.",
-            ["actionhelp_AT_Hide"] = "Hiding skill: try to hide from the enemy; you need a 6 on 1 die.",
-            ["actionhelp_AT_Climb"] = "Climbing skill or Rope Launcher: climb past this card (the Chasm, the Spiked Pit, the shaft of an Elevator).",
-            ["actionhelp_AT_Continue"] = "Go on to the next step.",
-            ["actionhelp_AT_Retrace"] = "Back track: 5 cards you have already met are shuffled back into the deck.",
-            ["actionhelp_AT_StartReflex"] = "Roll 2 dice for your Reflexes: equal to or under the number in the message to act first.",
+            ["actionhelp_AT_Ranged"] = "Shoot with a gun or the Laser Lance: choose the weapon, roll 2 dice for your Reflexes to fire before the enemy reaches you (not at a door), then 2 dice to hit; the message says the score needed.",
+            ["actionhelp_AT_Melee"] = "Fight hand-to-hand, with a hand-to-hand weapon if you carry one: each round both sides roll 2 dice and add their hand-to-hand. If you win the enemy is destroyed, if you lose you take wounds, and a draw may give you a Lucky Shot.",
+            ["choice_AT_Melee"] = "Hand-to-hand",
+            ["actionhelp_AT_MeleeTool"] = "Use an item against this enemy, such as the Poison Needle, Throw Nets, Time Grenades or Flash Bombs. Some destroy it at once; otherwise you choose again.",
+            ["choice_AT_MeleeTool"] = "Use item on the enemy",
+            ["actionhelp_AT_Lucky"] = "Try a Lucky Shot with one of your guns: roll 1 die. 1 you shoot yourself, 2 your weapon is smashed, 3 you take a wound, 4 you miss, 5 a normal shot, 6 the enemy dies.",
+            ["actionhelp_AT_TrapTool"] = "Use an item against this trap, such as the Wire-Cutter, the Lock Pick Set or the Rope Launcher.",
+            ["choice_AT_TrapTool"] = "Use item on the trap",
+            ["actionhelp_AT_Item"] = "While the card is still face down: use an item on it, such as the Remote Camera to look at the cards ahead, or a detector that has picked up a warning from this card. It usually takes 30 seconds.",
+            ["choice_AT_Item"] = "Use item before turning over",
+            ["actionhelp_AT_CATS"] = "Not offered by the game: it asks you to attach the C.A.T.S sight by itself after you buy it.",
+            ["actionhelp_AT_DumpItem"] = "Take one equipment card of this dump's kind, free (13 cards at most; a gun only if you have none). A dump gives only one thing.",
+            ["actionhelp_AT_DumpClip"] = "Take a spare clip for one of your weapons, free. A dump gives only one thing.",
+            ["actionhelp_AT_DumpRefil"] = "Refill one of your used items, free. A dump gives only one thing.",
+            ["actionhelp_AT_ExitClip"] = "Outside the building: buy a spare clip for one of your weapons for 2 equipment points; no time passes.",
+            ["choice_AT_ExitClip"] = "Take clip for 2 points",
+            ["actionhelp_AT_ExitRefill"] = "Outside the building: refill one of your used items for 2 equipment points; no time passes. While you have 2 points left and something to refill, the game does not offer going back in.",
+            ["choice_AT_ExitRefill"] = "Take refill for 2 points",
+            ["actionhelp_AT_SelectEnemy"] = "Choose which of the enemies here to fight next.",
+            ["choice_AT_SelectEnemy"] = "Choose enemy",
+            ["actionhelp_AT_Escape"] = "Try to run away: roll 1 die and get at least 2 against a zombie, 3 a rat pack, 4 a chaos agent, 5 a mutant or slime, 6 the Meat Machine. If you get away you lose up to 3 minutes; if not, the enemy hits you and the fight goes on.",
+            ["actionhelp_AT_Hide"] = "Hiding skill: try to hide from the enemy before the fight starts; you need a 6 on 1 die, and if you fail you cannot try again.",
+            ["actionhelp_AT_Climb"] = "Climbing skill: climb past the Chasm, or up the shaft of an Elevator instead of turning the card over.",
+            ["actionhelp_AT_Continue"] = "Go on with this card: face the trap (some need a Reflexes roll), carry on from a room, or after a draw skip the Lucky Shot and fight the next round.",
+            ["choice_AT_Continue"] = "Go on",
+            ["choice_AT_Continue_trap"] = "Face the trap",
+            ["choice_AT_Continue_lucky"] = "No Lucky Shot",
+            ["actionhelp_AT_Retrace"] = "Go back around the locked door: it is passed, but 5 cards you have already met are shuffled back into the deck.",
+            ["actionhelp_AT_StartReflex"] = "Roll 2 dice for your Reflexes: equal to or under the number in the message to shoot first, or to avoid the trap.",
+            ["choice_AT_StartReflex"] = "Roll Reflexes",
             ["actionhelp_AT_StartMarksman"] = "Roll 2 dice to hit: at least the score in the message.",
-            ["actionhelp_AT_AutoMarksman"] = "Go on: the shot is rolled.",
-            ["actionhelp_AT_StartMelee"] = "Roll this round of hand-to-hand combat.",
-            ["actionhelp_AT_AutoMelee"] = "Go on: the next round of hand-to-hand combat is fought.",
+            ["choice_AT_StartMarksman"] = "Roll to hit",
+            ["actionhelp_AT_AutoMarksman"] = "Go on: no dice are rolled, the shot hits or misses for certain, as the message says.",
+            ["choice_AT_AutoMarksman"] = "Shoot without rolling",
+            ["actionhelp_AT_StartMelee"] = "Roll 2 dice for this round of hand-to-hand: more than the number in the message wins, the number itself is a draw.",
+            ["choice_AT_StartMelee"] = "Roll hand-to-hand",
+            ["actionhelp_AT_AutoMelee"] = "Go on: no dice are rolled, this round of hand-to-hand is won or lost for certain, as the message says.",
+            ["choice_AT_AutoMelee"] = "Fight without rolling",
             ["actionhelp_AT_StartLucky"] = "Roll 1 die for the Lucky Shot.",
-            ["actionhelp_AT_ClearItem"] = "Use an item here; it takes 30 seconds and a Wandering Zombie may come.",
-            ["actionhelp_AT_ReloadWeapon"] = "Load a spare clip into a weapon; it takes 30 seconds.",
-            ["actionhelp_AT_Wait"] = "Wait 30 seconds; a Wandering Zombie appears on a 6.",
+            ["choice_AT_StartLucky"] = "Roll Lucky Shot",
+            ["actionhelp_AT_ClearItem"] = "Use an item before moving on, such as the Medi Kit: it takes 30 seconds, and a Wandering Zombie may come instead.",
+            ["choice_AT_ClearItem"] = "Use item before moving on",
+            ["actionhelp_AT_ReloadWeapon"] = "Load a spare clip into a weapon: it takes 30 seconds, and a Wandering Zombie appears on a 6 unless you carry the UV Emitter.",
+            ["actionhelp_AT_Wait"] = "Wait 30 seconds; a Wandering Zombie appears on a 6 unless you carry the UV Emitter.",
             ["actionhelp_AT_EndTurn"] = "Move on to the next card.",
-            ["actionhelp_AT_Bypass"] = "Skip this card without meeting it (secret passage).",
-            ["actionhelp_AT_StatRoll"] = "Roll the dice for this attribute.",
-            ["actionhelp_AT_RollEnd"] = "Keep this result and go on.",
-            ["actionhelp_AT_StatEnd"] = "Begin the mission.",
-            ["actionhelp_AT_StatEquipment"] = "Spend your equipment points on equipment cards.",
-            ["actionhelp_AT_InitEnd"] = "Go on.",
+            ["choice_AT_EndTurn"] = "Next card",
+            ["actionhelp_AT_Bypass"] = "Secret passage: pass this card without meeting it; it is turned over so you know what it was.",
+            ["actionhelp_AT_StatRoll"] = "Roll the dice for this attribute, as the message explains.",
+            ["choice_AT_StatRoll"] = "Roll for this attribute",
+            ["actionhelp_AT_RollEnd"] = "At the start of a new game: begin creating your character. After a roll: go on to the next attribute; after the last one, to buying equipment.",
+            ["choice_AT_RollEnd_start"] = "Begin character creation",
+            ["actionhelp_AT_StatEnd"] = "Not offered by the game.",
+            ["actionhelp_AT_StatEquipment"] = "Open the equipment shop to spend your equipment points (13 cards at most); you can change your choice until you begin the mission.",
+            ["choice_AT_StatEquipment"] = "Buy equipment",
+            ["actionhelp_AT_InitEnd"] = "Begin the mission with the equipment you chose; after escaping the building, go back in at the start of the current deck.",
+            ["choice_AT_InitEnd"] = "Begin mission",
+            ["choice_AT_InitEnd_return"] = "Go back in",
             ["actionhelp_AT_TutorialConfirm"] = "Close this tip and go on.",
-            ["actionhelp_AT_ExitBuilding"] = "Escape the building: it takes a few more cards, then you lose time, recover wounds, re-equip with new points and start the current deck again.",
-            ["actionhelp_AT_EnterBuilding"] = "Go back into the building, at the start of the current deck.",
-            ["actionhelp_AT_GameEquipment"] = "Look at your equipment cards.",
-            ["keys_move"] = "Up and Down arrows or Tab: move through the screen. Home and End: first and last item.",
+            ["choice_AT_TutorialConfirm"] = "Close tip",
+            ["actionhelp_AT_ExitBuilding"] = "Escape the building to get a working Laser Lance: it takes 2 to 12 more cards (none with the Teleporter); then you lose 1 to 6 minutes, recover wounds, get new equipment points to spend and start the current deck again.",
+            ["actionhelp_AT_EnterBuilding"] = "Not offered by the game.",
+            ["actionhelp_AT_GameEquipment"] = "After escaping the building: open the equipment shop to spend your new equipment points.",
+            ["choice_AT_GameEquipment"] = "Buy equipment",
+            ["keys_move"] = "Up and Down arrows, or Tab and Shift+Tab: move through the screen. Home and End: first and last item.",
             ["keys_press"] = "Enter or Space: press the focused button.",
             ["keys_switch"] = "Enter or Space on a checkbox: switch it on or off.",
             ["keys_adjust"] = "Left and Right arrows: change the focused slider.",
@@ -359,23 +414,25 @@ namespace CWAccess
             ["keys_back_no"] = "Escape or Backspace: answer No.",
             ["keys_back_skip"] = "Escape or Backspace: skip the comic.",
             ["keys_back_close"] = "Escape or Backspace: close the list.",
-            ["keys_cards_move"] = "Up and Down arrows: move through the cards and buttons.",
+            ["keys_cards_move"] = "Up and Down arrows, or Tab and Shift+Tab: move through the cards and buttons. Home and End: first and last item.",
             ["keys_buy_card"] = "Enter or Space on a card: buy it, or put it back.",
             ["keys_take_card"] = "Enter or Space on a card: choose it, or put it back.",
             ["keys_choose_card"] = "Enter on a card: choose it at once.",
+            ["keys_confirm_card"] = "Enter on a card: select it; Enter again on the same card: confirm.",
             ["keys_select_card"] = "Space on a card: only select it.",
             ["keys_card_details"] = "I: everything printed on the focused card.",
             ["keys_tabs"] = "Left and Right arrows: previous or next kind of equipment.",
-            ["keys_tab_enter"] = "Enter on a kind of equipment: show its cards.",
+            ["keys_tab_enter"] = "Enter or Space on a kind of equipment: show its cards.",
             ["keys_points"] = "P: points left and what to do.",
+            ["keys_letters_other"] = "Other letters: jump to the next item starting with that letter.",
             ["keys_more"] = "Shift+F1: every key and sound cue.",
             ["keys_page_groups"] = "Page Up and Page Down: previous or next group.",
             ["keys_page_items"] = "Page Up and Page Down: {0} items back or forward.",
             ["keys_nothing"] = "No keys to use here yet.",
-            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a sound cue, play it.\nLeft and Right arrows: change a number, a volume or the language.\nI: what the focused sound cue means.\nEscape or Backspace: close the settings; changes are saved at once.",
-            ["help_panel_keys"] = "Up and Down arrows: move through the keys and the sound cues.\nEnter on a sound cue: play it.\nEscape or Backspace: close the list.",
-            ["help_panel_equipment"] = "Up and Down arrows: move through your equipment.\nI: everything printed on the focused card.\nEscape or Backspace: close the list.",
-            ["help_panel_log"] = "Up and Down arrows: move through the messages; the newest is last.\nHome and End: first and last message.\nEscape or Backspace: close the list.",
+            ["help_panel_settings"] = "Up and Down arrows: move through the settings.\nHome and End: first and last setting.\nEnter or Space: switch the focused setting on or off, or go to its next value; on a volume, play its sound.\nLeft and Right arrows: change a number, a volume, the language or the speech output.\nI: what the focused sound cue means.\nEscape or Backspace, or F2 again: close the settings; changes are saved at once.",
+            ["help_panel_keys"] = "Up and Down arrows: move through the keys and the sound cues.\nEnter on a sound cue: play it.\nEscape or Backspace, or Shift+F1 again: close the list.",
+            ["help_panel_equipment"] = "Up and Down arrows: move through your equipment.\nI: everything printed on the focused card.\nEscape or Backspace, or E again: close the list.",
+            ["help_panel_log"] = "Up and Down arrows: move through the messages; the newest is last.\nHome and End: first and last message.\nEscape or Backspace, or L again: close the list.",
             ["keys_section_global"] = "Keys everywhere:",
             ["keys_section_menu"] = "Keys in menus and on screens:",
             ["keys_section_board"] = "Keys on the game board:",
@@ -398,18 +455,24 @@ namespace CWAccess
             ["set_group_other"] = "Other",
             ["set_language"] = "Language",
             ["set_language_auto"] = "automatic, {0}",
+            ["set_speech"] = "Speech output",
+            ["set_speech_auto"] = "automatic: NVDA when it runs, otherwise JAWS or the Windows voice",
+            ["set_speech_helper"] = "JAWS or the Windows voice, even when NVDA runs",
+            ["set_braille"] = "Show speech on a braille display (NVDA)",
             ["set_roles"] = "Say the kind of control (button, slider)",
             ["set_position"] = "Say the position in the list (1 of 10)",
             ["position"] = "{0} of {1}",
             ["set_room"] = "Announce the room of each new card",
             ["set_fullcard"] = "Read the whole card when it is turned over",
+            ["set_turnhint"] = "Say how to turn over a new card",
             ["set_repeat"] = "Repeat the last message when back on the board",
-            ["set_comic"] = "Describe the intro comic pictures",
+            ["set_comic"] = "Describe each intro comic scene when it starts",
+            ["set_achprogress"] = "Announce achievement progress",
             ["set_cues"] = "Sound cues",
             ["set_cue_volume"] = "Sound cue volume",
             ["set_cue_item"] = "{0} sound volume, {1}",
             ["set_reset"] = "Reset all settings to their defaults",
-            ["set_reset_confirm"] = "Press Enter again to reset every setting.",
+            ["set_reset_confirm"] = "Press Enter again within 3 seconds to reset every setting.",
             ["set_reset_done"] = "All settings are back to their defaults.",
 
             // Sound cues: name and meaning
@@ -473,6 +536,25 @@ namespace CWAccess
         private static readonly Dictionary<string, DateTime> stamps = new Dictionary<string, DateTime>();
         private static float nextWatch;
 
+        // The files the texts in use come from, to name them when one of their lines is skipped.
+        private static string activePath;
+        private static string customPath;
+
+        // Keys whose text could not be filled in, already logged: the screens are read several times a second.
+        private static readonly HashSet<string> reportedBroken = new HashSet<string>();
+
+        /// <summary>
+        /// The lines of the files in use that are said in English because they would come out wrong (a stray brace,
+        /// other {0} {1} than the English), as written to the log: key, file and why. Emptied when a language is loaded.
+        /// </summary>
+        internal static readonly List<string> Skipped = new List<string>();
+
+        /// <summary>
+        /// Tests only: the system language to use instead of the computer's, as a name of Unity's SystemLanguage
+        /// ("Swedish") or a Windows language code ("hi-IN"). Init forgets it.
+        /// </summary>
+        internal static Func<string> SystemLanguageOverride;
+
         /// <summary>Code of the language in use ("en", "th"...).</summary>
         public static string Code { get; private set; } = "en";
 
@@ -489,6 +571,8 @@ namespace CWAccess
         public static void Init(string dir, string languageSetting)
         {
             modDir = dir;
+            // A fresh start, also between tests: the computer's own language again.
+            SystemLanguageOverride = null;
             Use(languageSetting);
         }
 
@@ -497,7 +581,11 @@ namespace CWAccess
         {
             setting = string.IsNullOrEmpty(languageSetting) ? "auto" : languageSetting;
             string code = Resolve(setting);
-            custom = modDir != null ? ReadCustom(Path.Combine(modDir, "strings.txt")) : new Dictionary<string, string>();
+            Skipped.Clear();
+            reportedBroken.Clear();
+            activePath = null;
+            customPath = modDir != null ? Path.Combine(modDir, "strings.txt") : null;
+            custom = customPath != null ? ReadCustom(customPath) : new Dictionary<string, string>();
             active = new Dictionary<string, string>();
             Code = "en";
             LanguageName = "English";
@@ -512,13 +600,16 @@ namespace CWAccess
                         foreach (KeyValuePair<string, string> kv in f.Entries)
                         {
                             if (kv.Value.Length == 0) continue;
-                            if (texts.TryGetValue(kv.Key, out string english) && !LanguageFile.PlaceholdersMatch(english, kv.Value))
+                            // A translation must fill in exactly what the English does, or it is said in English.
+                            string problem = Problem(kv.Key, kv.Value, true);
+                            if (problem != null)
                             {
-                                Log.Warn("Translation ignored, its {placeholders} differ from English: " + kv.Key);
+                                Skip(kv.Key, path, problem);
                                 continue;
                             }
                             active[kv.Key] = kv.Value;
                         }
+                        activePath = path;
                         Code = code;
                         LanguageName = f.Name;
                     }
@@ -596,36 +687,188 @@ namespace CWAccess
         {
             if (string.IsNullOrEmpty(setting)) setting = "auto";
             if (!string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)) return setting.Trim();
-            string sys = SystemCode();
-            if (sys != "en" && modDir != null && File.Exists(Path.Combine(Path.Combine(modDir, "Languages"), sys + ".txt"))) return sys;
+            // Without the mod's folder there are no files to choose from (and nothing to ask the computer).
+            return modDir == null ? "en" : FileFor(SystemLanguageName());
+        }
+
+        /// <summary>
+        /// Every language of Unity's SystemLanguage: its codes, most likely file name first, and other English names
+        /// of it besides the enum name ("Name|codes|names"). Unity 4 spells Hungarian "Hugarian"; Unity 5 has both.
+        /// </summary>
+        private static readonly string[] SystemLanguages =
+        {
+            "Afrikaans|af", "Arabic|ar", "Basque|eu", "Belarusian|be", "Bulgarian|bg", "Catalan|ca",
+            "Chinese|zh,zh-hans,zh-cn,zh-hant,zh-tw", "ChineseSimplified|zh-hans,zh-cn,zh-sg,zh|Chinese",
+            "ChineseTraditional|zh-hant,zh-tw,zh-hk,zh-mo,zh|Chinese", "Czech|cs", "Danish|da", "Dutch|nl|Flemish",
+            "English|en", "Estonian|et", "Faroese|fo", "Finnish|fi", "French|fr", "German|de", "Greek|el", "Hebrew|he,iw",
+            "Hugarian|hu|Hungarian", "Hungarian|hu", "Icelandic|is", "Indonesian|id,in", "Italian|it", "Japanese|ja",
+            "Korean|ko", "Latvian|lv", "Lithuanian|lt", "Norwegian|no,nb,nn", "Polish|pl", "Portuguese|pt", "Romanian|ro",
+            "Russian|ru", "SerboCroatian|sh,hr,sr,bs|Serbo-Croatian,Croatian,Serbian,Bosnian", "Slovak|sk",
+            "Slovenian|sl|Slovene", "Spanish|es", "Swedish|sv", "Thai|th", "Turkish|tr", "Ukrainian|uk", "Vietnamese|vi",
+        };
+
+        /// <summary>
+        /// The language file for a system language (a SystemLanguage name, or a Windows code such as "pt-BR"), "en" when
+        /// there is none: a file named with its code (sv.txt), else a regional one (pt-BR.txt for Portuguese), else
+        /// one whose "# Language:" header names it (Svenska (Swedish)).
+        /// </summary>
+        private static string FileFor(string system)
+        {
+            var codes = new List<string>();
+            var names = new List<string>();
+            LanguageCodes(system, codes, names);
+            if (codes.Count == 0 || codes[0] == "en") return "en";
+            List<string> files = LanguageFiles();
+            foreach (string c in codes)
+            {
+                foreach (string f in files) if (string.Equals(Path.GetFileNameWithoutExtension(f), c, StringComparison.OrdinalIgnoreCase)) return Path.GetFileNameWithoutExtension(f);
+            }
+            foreach (string c in codes)
+            {
+                foreach (string f in files)
+                {
+                    string code = Path.GetFileNameWithoutExtension(f);
+                    if (code.StartsWith(c + "-", StringComparison.OrdinalIgnoreCase) || code.StartsWith(c + "_", StringComparison.OrdinalIgnoreCase)) return code;
+                }
+            }
+            foreach (string f in files)
+            {
+                string header = HeaderName(f);
+                foreach (string n in names)
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(header, @"(?<!\p{L})" + System.Text.RegularExpressions.Regex.Escape(n) + @"(?!\p{L})", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    {
+                        return Path.GetFileNameWithoutExtension(f);
+                    }
+                }
+            }
             return "en";
         }
 
-        /// <summary>The system language as a file code (Unity's Application.systemLanguage).</summary>
-        private static string SystemCode()
+        /// <summary>The file codes and English names that may stand for a system language.</summary>
+        private static void LanguageCodes(string system, List<string> codes, List<string> names)
+        {
+            if (string.IsNullOrEmpty(system)) return;
+            foreach (string entry in SystemLanguages)
+            {
+                string[] parts = entry.Split('|');
+                if (!string.Equals(parts[0], system, StringComparison.OrdinalIgnoreCase)) continue;
+                codes.AddRange(parts[1].Split(','));
+                names.Add(parts[0]);
+                if (parts.Length > 2) names.AddRange(parts[2].Split(','));
+                return;
+            }
+            // A Windows code ("hi-IN", "fil"): the code itself, then the language without its country.
+            if (!System.Text.RegularExpressions.Regex.IsMatch(system, "^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$")) return;
+            string full = system.Replace('_', '-').ToLowerInvariant();
+            codes.Add(full);
+            int dash = full.IndexOf('-');
+            if (dash > 0) codes.Add(full.Substring(0, dash));
+            string english = EnglishName(full);
+            if (english.Length > 0) names.Add(english);
+        }
+
+        /// <summary>"Hindi" for "hi-IN"; empty when the runtime does not know the code.</summary>
+        private static string EnglishName(string code)
         {
             try
             {
-                switch (UnityEngine.Application.systemLanguage)
+                string name = new System.Globalization.CultureInfo(code).EnglishName;
+                int bracket = name.IndexOf(" (", StringComparison.Ordinal);
+                return bracket > 0 ? name.Substring(0, bracket) : name;
+            }
+            catch (Exception)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>The translations in CWAccess\Languages (not the template, nor an English file), by name.</summary>
+        private static List<string> LanguageFiles()
+        {
+            var files = new List<string>();
+            try
+            {
+                string dir = Path.Combine(modDir, "Languages");
+                if (!Directory.Exists(dir)) return files;
+                foreach (string path in Directory.GetFiles(dir, "*.txt"))
                 {
-                    case UnityEngine.SystemLanguage.Thai: return "th";
-                    case UnityEngine.SystemLanguage.German: return "de";
-                    case UnityEngine.SystemLanguage.French: return "fr";
-                    case UnityEngine.SystemLanguage.Spanish: return "es";
-                    case UnityEngine.SystemLanguage.Italian: return "it";
-                    case UnityEngine.SystemLanguage.Portuguese: return "pt";
-                    case UnityEngine.SystemLanguage.Russian: return "ru";
-                    case UnityEngine.SystemLanguage.Polish: return "pl";
-                    case UnityEngine.SystemLanguage.Dutch: return "nl";
-                    case UnityEngine.SystemLanguage.Japanese: return "ja";
-                    case UnityEngine.SystemLanguage.Korean: return "ko";
-                    case UnityEngine.SystemLanguage.Chinese: return "zh";
-                    default: return "en";
+                    string code = Path.GetFileNameWithoutExtension(path);
+                    if (!string.Equals(code, "template", StringComparison.OrdinalIgnoreCase) && !string.Equals(code, "en", StringComparison.OrdinalIgnoreCase)) files.Add(path);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("Could not list languages: " + e.Message);
+            }
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            return files;
+        }
+
+        /// <summary>The "# Language:" header of a file; empty when it has none or still has the template's.</summary>
+        private static string HeaderName(string path)
+        {
+            try
+            {
+                using (var r = new StreamReader(path, Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = r.ReadLine()) != null)
+                    {
+                        line = line.Trim().TrimStart('﻿');
+                        if (line.Length == 0) continue;
+                        if (!line.StartsWith("#")) break;
+                        string c = line.TrimStart('#').Trim();
+                        if (!c.StartsWith("Language:", StringComparison.OrdinalIgnoreCase)) continue;
+                        c = c.Substring("Language:".Length).Trim();
+                        // A copy of the template that still says "for example Deutsch (German)" is not German.
+                        return c.IndexOf("name of your language", StringComparison.OrdinalIgnoreCase) >= 0 ? string.Empty : c;
+                    }
                 }
             }
             catch (Exception)
             {
-                return "en";
+                // Unreadable: not chosen by its header.
+            }
+            return string.Empty;
+        }
+
+        /// <summary>Unity's name of the system language ("Thai"); for one Unity does not know, the Windows code ("hi-IN").</summary>
+        private static string SystemLanguageName()
+        {
+            if (SystemLanguageOverride != null) return SystemLanguageOverride();
+            try
+            {
+                string name = SystemLanguage().ToString();
+                return name != "Unknown" ? name : WindowsLanguage() ?? name;
+            }
+            catch (Exception)
+            {
+                return "Unknown";
+            }
+        }
+
+        /// <summary>Separate so that choosing the language automatically works outside Unity too (the tests).</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static UnityEngine.SystemLanguage SystemLanguage()
+        {
+            return UnityEngine.Application.systemLanguage;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern ushort GetUserDefaultUILanguage();
+
+        /// <summary>The Windows display language as a code ("hi-IN"); null when it cannot be found.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static string WindowsLanguage()
+        {
+            try
+            {
+                return new System.Globalization.CultureInfo(GetUserDefaultUILanguage()).Name;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
@@ -659,7 +902,17 @@ namespace CWAccess
             if (!File.Exists(path)) return d;
             try
             {
-                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries) d[kv.Key] = kv.Value;
+                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries)
+                {
+                    // The player's own lines may leave a filled-in part out, but not add one or have a stray brace.
+                    string problem = Problem(kv.Key, kv.Value, false);
+                    if (problem != null)
+                    {
+                        Skip(kv.Key, path, problem);
+                        continue;
+                    }
+                    d[kv.Key] = kv.Value;
+                }
                 Log.Info("Loaded " + d.Count + " texts from " + path);
             }
             catch (Exception e)
@@ -689,45 +942,98 @@ namespace CWAccess
             {
                 return string.Format(s, args);
             }
-            catch (FormatException)
+            catch (Exception)
             {
-                // A translation with a stray brace: the English text, filled in, instead.
+                // Only a text that slipped past the checks when it was loaded: the English one, filled in, instead.
+                // Unity's old Mono throws more than FormatException for some braces, such as one at the very end.
+                if (reportedBroken.Add(key)) Skip(key, SourceOf(key), "it cannot be filled in");
                 if (texts.TryGetValue(key, out string english) && english != s)
                 {
                     try
                     {
                         return string.Format(english, args);
                     }
-                    catch (FormatException)
+                    catch (Exception)
                     {
                         // Fall through.
                     }
                 }
-                return s;
+                return key + " " + string.Join(" ", Array.ConvertAll(args, a => Convert.ToString(a)));
             }
         }
 
         /// <summary>A control's spoken text: "{name}, button" or just the name when control types are not spoken.</summary>
         public static string Role(string roleKey, params object[] args)
         {
-            if (!Settings.SpeakRoles.Value)
-            {
-                string plain = TryGet(roleKey + "_plain");
-                if (plain != null) return Format(plain, args);
-            }
+            if (!Settings.SpeakRoles.Value && TryGet(roleKey + "_plain") != null) return Get(roleKey + "_plain", args);
             return Get(roleKey, args);
         }
 
-        private static string Format(string s, object[] args)
+        /// <summary>
+        /// Why a line of a language file or strings.txt would come out wrong, or null: a brace that is not part of {0},
+        /// {1}... ("{{" and "}}" stand for a brace), or other placeholders than the English text. A translation must
+        /// fill in the same ones (same); the player's strings.txt may leave some out.
+        /// </summary>
+        private static string Problem(string key, string text, bool same)
         {
-            try
+            List<int> used = Placeholders(text);
+            if (used == null) return "a stray { or }";
+            if (!texts.TryGetValue(key, out string english)) return null;
+            List<int> wanted = Placeholders(english) ?? new List<int>();
+            bool fits = same ? used.Count == wanted.Count && used.TrueForAll(wanted.Contains) : used.TrueForAll(wanted.Contains);
+            return fits ? null : "other {0} {1} than the English";
+        }
+
+        /// <summary>
+        /// The {0}, {1}... a text fills in, smallest first; null when a brace belongs to none of them. Stricter than
+        /// string.Format ({0:N} and {0,5} are refused too), so a text accepted here formats the same in every runtime.
+        /// </summary>
+        internal static List<int> Placeholders(string s)
+        {
+            var found = new List<int>();
+            for (int i = 0; i < s.Length; i++)
             {
-                return string.Format(s, args);
+                char c = s[i];
+                if (c == '}')
+                {
+                    if (i + 1 < s.Length && s[i + 1] == '}')
+                    {
+                        i++;
+                        continue;
+                    }
+                    return null;
+                }
+                if (c != '{') continue;
+                if (i + 1 < s.Length && s[i + 1] == '{')
+                {
+                    i++;
+                    continue;
+                }
+                int j = i + 1;
+                int n = 0;
+                while (j < s.Length && j - i <= 6 && s[j] >= '0' && s[j] <= '9') n = n * 10 + (s[j++] - '0');
+                if (j == i + 1 || j >= s.Length || s[j] != '}') return null;
+                if (!found.Contains(n)) found.Add(n);
+                i = j;
             }
-            catch (FormatException)
-            {
-                return s;
-            }
+            found.Sort();
+            return found;
+        }
+
+        /// <summary>A line said in English instead of the file's: logged with its key and file, and kept for the tests.</summary>
+        private static void Skip(string key, string file, string why)
+        {
+            string line = key + " in " + file + ": " + why;
+            Skipped.Add(line);
+            Log.Warn("Said in English instead: " + line);
+        }
+
+        /// <summary>The file the text of a key in use comes from.</summary>
+        private static string SourceOf(string key)
+        {
+            if (custom.ContainsKey(key)) return customPath;
+            if (active.ContainsKey(key)) return activePath;
+            return "the mod's English texts";
         }
 
         /// <summary>All built-in English texts, for the translation template and the tests.</summary>
