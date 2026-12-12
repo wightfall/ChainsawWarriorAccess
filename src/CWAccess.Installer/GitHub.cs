@@ -82,6 +82,21 @@ namespace CWAccess.Installer
             return path;
         }
 
+        /// <summary>Downloads a small release file (the checksums or their signature) into memory.</summary>
+        public async Task<byte[]> DownloadSmallAsync(ReleaseAsset asset, int maxBytes)
+        {
+            if (asset.Size > maxBytes) throw new InvalidDataException(asset.Name + " is too big.");
+            using (WebClient wc = NewClient())
+            {
+                wc.Headers[HttpRequestHeader.Accept] = "application/octet-stream";
+                Task<byte[]> get = wc.DownloadDataTaskAsync(new Uri(asset.Url));
+                await WithStallTimeout(wc, get, StallTimeout).ConfigureAwait(false);
+                byte[] data = get.Result;
+                if (data.Length > maxBytes) throw new InvalidDataException(asset.Name + " is too big.");
+                return data;
+            }
+        }
+
         /// <summary>
         /// Where a release file is downloaded: the temporary folder, under a new name ending in the file's own name.
         /// Only the name counts: folders or characters Windows does not allow in it cannot send the file elsewhere.
@@ -121,6 +136,17 @@ namespace CWAccess.Installer
         [DataMember(Name = "assets")] public List<ReleaseAsset> Assets = new List<ReleaseAsset>();
 
         public Version Version => Versions.Parse(Tag);
+
+        /// <summary>The release file with exactly this name (case ignored), or null.</summary>
+        public ReleaseAsset FindNamed(string name)
+        {
+            if (Assets == null) return null;
+            foreach (ReleaseAsset a in Assets)
+            {
+                if (a != null && string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)) return a;
+            }
+            return null;
+        }
 
         /// <summary>The mod zip or the setup exe of this release.</summary>
         public ReleaseAsset Find(AssetKind kind)

@@ -784,8 +784,9 @@ namespace CWAccess
         private static void BackupSaves()
         {
             // Read only in Steam Cloud: copies the save files, byte for byte, so that restoresaves can put them back after
-            // a test has saved over a slot or deleted one. A file missing from Steam Cloud is missing from the backup.
-            // Each backup goes into a new folder, so a backup made after a slot was deleted never replaces an older one.
+            // a test has saved over a slot or deleted one. A file missing from Steam Cloud is missing from the backup, and
+            // complete.txt, written last, names it. Each backup goes into a new folder, so a backup made after a slot was
+            // deleted never replaces an older one.
             if (!SteamManager.Initialized)
             {
                 Log.Warn("backupsaves: Steam is not running");
@@ -797,27 +798,65 @@ namespace CWAccess
                 Log.Warn("backupsaves: " + dir + " exists already; wait a second and try again");
                 return;
             }
-            Directory.CreateDirectory(dir);
+            // Every file is read before anything is written: a save that cannot be read would otherwise be missing from
+            // the backup, and restoresaves would delete it from Steam Cloud as one that was not there.
+            var read = new List<KeyValuePair<string, byte[]>>();
+            var absent = new List<string>();
             foreach (string name in SaveFiles)
             {
-                string file = Path.Combine(dir, name);
                 int size = Steamworks.SteamRemoteStorage.FileExists(name) ? Steamworks.SteamRemoteStorage.GetFileSize(name) : 0;
                 if (size <= 0)
                 {
-                    Log.Info("backupsaves: " + name + " is not in Steam Cloud");
+                    absent.Add(name);
                     continue;
                 }
                 var data = new byte[size];
-                int read = Steamworks.SteamRemoteStorage.FileRead(name, data, size);
-                if (read != size)
+                int got = Steamworks.SteamRemoteStorage.FileRead(name, data, size);
+                if (got != size)
                 {
-                    Log.Warn("backupsaves: could not read " + name + " (" + read + " of " + size + " bytes); the backup is incomplete");
-                    continue;
+                    Log.Warn("backupsaves: could not read " + name + " (" + got + " of " + size + " bytes); no backup was made, try again");
+                    return;
                 }
-                File.WriteAllBytes(file, data);
-                Log.Info("backupsaves: " + name + ", " + size + " bytes");
+                read.Add(new KeyValuePair<string, byte[]>(name, data));
             }
+            Directory.CreateDirectory(dir);
+            foreach (KeyValuePair<string, byte[]> f in read)
+            {
+                File.WriteAllBytes(Path.Combine(dir, f.Key), f.Value);
+                Log.Info("backupsaves: " + f.Key + ", " + f.Value.Length + " bytes");
+            }
+            foreach (string name in absent) Log.Info("backupsaves: " + name + " is not in Steam Cloud");
+            WriteBackupComplete(dir, absent);
             Log.Info("backupsaves: done, in " + dir);
+        }
+
+        /// <summary>
+        /// The file that marks a backup as whole, written after its save files: one line for each save file that was
+        /// not in Steam Cloud. Only those are deleted by restoresaves.
+        /// </summary>
+        internal const string BackupCompleteFile = "complete.txt";
+
+        internal static void WriteBackupComplete(string dir, IEnumerable<string> absent)
+        {
+            var sb = new StringBuilder();
+            foreach (string name in absent) sb.Append(name).Append('\n');
+            File.WriteAllText(Path.Combine(dir, BackupCompleteFile), sb.ToString(), new UTF8Encoding(false));
+        }
+
+        /// <summary>
+        /// Whether restoresaves may delete this save file from Steam Cloud: only when the backup is whole and the file
+        /// was not in Steam Cloud when it was made. A backup without complete.txt (one made before 0.3.9, or one that
+        /// stopped halfway) deletes nothing.
+        /// </summary>
+        internal static bool BackupSaysAbsent(string dir, string name)
+        {
+            string complete = Path.Combine(dir, BackupCompleteFile);
+            if (!File.Exists(complete)) return false;
+            foreach (string line in File.ReadAllLines(complete))
+            {
+                if (string.Equals(line.Trim(), name, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -840,7 +879,8 @@ namespace CWAccess
         private static void RestoreSaves()
         {
             // Puts Steam Cloud back as the newest backupsaves found it: each file of the backup is written back and read
-            // again to check it, and a save file the backup does not have is deleted. Nothing happens without a backup.
+            // again to check it, and a save file that was not in Steam Cloud when the backup was made is deleted. Nothing
+            // happens without a backup.
             if (!SteamManager.Initialized)
             {
                 Log.Warn("restoresaves: Steam is not running");
@@ -858,9 +898,14 @@ namespace CWAccess
                 string file = Path.Combine(dir, name);
                 if (!File.Exists(file))
                 {
-                    if (Steamworks.SteamRemoteStorage.FileExists(name))
+                    if (!Steamworks.SteamRemoteStorage.FileExists(name)) continue;
+                    if (BackupSaysAbsent(dir, name))
                     {
-                        Log.Info("restoresaves: " + name + " deleted (not in the backup): " + Steamworks.SteamRemoteStorage.FileDelete(name));
+                        Log.Info("restoresaves: " + name + " deleted (not in Steam Cloud when the backup was made): " + Steamworks.SteamRemoteStorage.FileDelete(name));
+                    }
+                    else
+                    {
+                        Log.Warn("restoresaves: " + name + " kept: the backup does not have it, and does not say it was missing (" + BackupCompleteFile + ")");
                     }
                     continue;
                 }

@@ -1,8 +1,11 @@
 # Builds everything, runs the tests and makes the release files in dist\:
 #   ChainsawWarriorAccess-v<version>.zip   the CWAccess folder and CWAccess-Setup.exe, to extract into the game folder
 #   CWAccess-Setup-v<version>.exe          installer / updater with the same files built in (works offline)
-# Needs the game installed (the mod compiles against its DLLs).
-param([string]$GameDir = "", [switch]$SkipTests)
+#   SHA256SUMS.txt, SHA256SUMS.txt.sig     checksums of the two files above, signed: the setup installs an online
+#                                          update only when these match (upload all four files to the release)
+# Needs the game installed (the mod compiles against its DLLs), and the signing key made by tools\new-signing-key.ps1
+# (%APPDATA%\CWAccess\update-signing-key.xml, or the file named by -SigningKey or $env:CWACCESS_SIGNING_KEY).
+param([string]$GameDir = "", [switch]$SkipTests, [string]$SigningKey = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -13,6 +16,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # "D:\Games\Chainsaw Warrior\" would end the quoted -p:GameDir argument with \" and give MSBuild a stray quote.
 if ($GameDir) { $GameDir = $GameDir.TrimEnd('\', '/') }
+
+# Checked before anything is built: a release without signed checksums cannot be installed by the setup's updater.
+if (-not $SigningKey) { $SigningKey = $env:CWACCESS_SIGNING_KEY }
+if (-not $SigningKey) { $SigningKey = Join-Path $env:APPDATA "CWAccess\update-signing-key.xml" }
+$publicKeyFile = Join-Path $root "src\CWAccess.Installer\update-key.xml"
+if (-not (Test-Path $publicKeyFile)) { throw "src\CWAccess.Installer\update-key.xml is missing. Run tools\new-signing-key.ps1 once." }
+if (-not (Test-Path $SigningKey)) { throw "The signing key $SigningKey is missing. Restore it from your backup (or run tools\new-signing-key.ps1 if you never made one)." }
 
 [xml]$props = Get-Content (Join-Path $root "Directory.Build.props")
 $version = $props.Project.PropertyGroup.Version
@@ -87,6 +97,28 @@ Remove-Item $payload
 
 & (Join-Path $PSScriptRoot "check-binaries.ps1") -Folder $dist
 if ($LASTEXITCODE -ne 0) { throw "Do not publish: a program file in dist looks modified." }
-foreach ($f in Get-ChildItem $dist -File) {
-    Write-Host ("{0}  SHA256 {1}" -f $f.Name, (Get-FileHash $f.FullName -Algorithm SHA256).Hash)
+
+# 3. Signed checksums of the release files ("hash  name", as sha256sum writes them).
+$sumsLines = foreach ($f in Get-ChildItem $dist -File | Sort-Object Name) {
+    "{0}  {1}" -f (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $f.Name
 }
+$sumsFile = Join-Path $dist "SHA256SUMS.txt"
+[IO.File]::WriteAllText($sumsFile, (($sumsLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
+$sumsBytes = [IO.File]::ReadAllBytes($sumsFile)
+$sha256 = [Security.Cryptography.HashAlgorithmName]::SHA256
+$pkcs1 = [Security.Cryptography.RSASignaturePadding]::Pkcs1
+$signer = [Security.Cryptography.RSA]::Create()
+try {
+    $signer.FromXmlString([IO.File]::ReadAllText($SigningKey))
+    $sig = $signer.SignData($sumsBytes, $sha256, $pkcs1)
+} finally { $signer.Dispose() }
+# The signature must check out against the public key built into the setup, or every update would be refused.
+$checker = [Security.Cryptography.RSA]::Create()
+try {
+    $checker.FromXmlString([IO.File]::ReadAllText($publicKeyFile))
+    if (-not $checker.VerifyData($sumsBytes, $sig, $sha256, $pkcs1)) { throw "The signing key does not belong to src\CWAccess.Installer\update-key.xml. Do not publish." }
+} finally { $checker.Dispose() }
+[IO.File]::WriteAllBytes((Join-Path $dist "SHA256SUMS.txt.sig"), $sig)
+
+foreach ($line in $sumsLines) { Write-Host $line }
+Write-Host "Upload all four files in dist to the GitHub release: the zip, the setup, SHA256SUMS.txt and SHA256SUMS.txt.sig."

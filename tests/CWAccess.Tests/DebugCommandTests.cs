@@ -147,6 +147,31 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>
+        /// restoresaves deletes a save from Steam Cloud only when its backup says the save was not there: a backup
+        /// without complete.txt (made before 0.3.9, or stopped halfway) deletes nothing.
+        /// </summary>
+        [Fact]
+        public void RestoringSavesDeletesOnlyWhatTheBackupSaysWasMissing()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Assert.False(DebugCommands.BackupSaysAbsent(dir, "save2.dat"));
+                DebugCommands.WriteBackupComplete(dir, new[] { "save2.dat", "save3.dat" });
+                Assert.True(DebugCommands.BackupSaysAbsent(dir, "save2.dat"));
+                Assert.True(DebugCommands.BackupSaysAbsent(dir, "SAVE3.DAT"));
+                Assert.False(DebugCommands.BackupSaysAbsent(dir, "save1.dat"));
+                Assert.False(DebugCommands.BackupSaysAbsent(dir, "meta.dat"));
+                DebugCommands.WriteBackupComplete(dir, new string[0]);
+                Assert.False(DebugCommands.BackupSaysAbsent(dir, "save2.dat"));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Fact]
         public void EveryCommandInTheListIsUnderstood()
         {

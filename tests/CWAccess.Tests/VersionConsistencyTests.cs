@@ -16,7 +16,7 @@ namespace CWAccess.Tests
     /// </summary>
     public class VersionConsistencyTests
     {
-        /// <summary>The &lt;Version&gt; of Directory.Build.props, "0.3.8".</summary>
+        /// <summary>The &lt;Version&gt; of Directory.Build.props, "0.3.9".</summary>
         private static string PropsVersion
         {
             get
@@ -26,7 +26,7 @@ namespace CWAccess.Tests
             }
         }
 
-        /// <summary>The same version with four parts, as .NET writes it into a program: "0.3.8.0".</summary>
+        /// <summary>The same version with four parts, as .NET writes it into a program: "0.3.9.0".</summary>
         private static Version Expected => Versions.Normalize(new Version(PropsVersion));
 
         private static string InTestFolder(string file)

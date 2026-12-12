@@ -67,6 +67,12 @@ another program holds open stops it with the game as it was, so an update never 
 A line of a translation that the setup cannot use (a stray `{`, or placeholders that differ from English) is shown in
 English, and named with the reason in the setup log, `%TEMP%\CWAccess-Setup.log`.
 
+An update from GitHub is installed only when it is signed: each release has `SHA256SUMS.txt`, the checksums of the zip
+and the setup, and `SHA256SUMS.txt.sig`, a signature of that file made with the maintainer's private key. The setup
+checks the signature with the public key built into it, then checks the downloaded files against the checksums, before
+anything in the game folder is changed. A release without these files, or a file that does not match, is not installed;
+download the setup from the releases page instead. Setups before 0.3.9 do not check this.
+
 #### Command line
 
 `CWAccess-Setup.exe [--quiet] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
@@ -279,6 +285,11 @@ group (Speech, Sound cues, Other), Enter or Space switches a setting on or off o
 plays the sound), Left and Right change a number, a volume, the language or the speech output, I says what a sound cue
 means, and Escape or Backspace closes the settings.
 
+If `CWAccess.ini` cannot be read when the game starts (another program, such as a virus scanner, still holds it after
+a few tries), the mod uses the default settings and leaves the file as it is, so your settings come back the next time
+the game starts; changes made with F2 then last until the game closes. Saving writes a new file that then takes the
+old one's place, so a game that stops halfway never leaves half a file.
+
 - **Language** of the mod: automatic (the system language when the mod has it, otherwise English), English, Thai, or
   any other language file in `CWAccess\Languages`.
 - **Speech output**: automatic (NVDA when it runs, otherwise JAWS or the Windows voice through the mod's helper), or the
@@ -379,9 +390,15 @@ game's DLLs, which are not part of this repository).
 
 ```powershell
 .\tools\fetch-deps.ps1      # HarmonyX/MonoMod and the NVDA controller client into lib\
-.\tools\package.ps1         # builds, runs the tests, makes dist\ChainsawWarriorAccess-vX.Y.Z.zip and CWAccess-Setup-vX.Y.Z.exe
+.\tools\package.ps1         # builds, runs the tests, makes dist\ChainsawWarriorAccess-vX.Y.Z.zip, CWAccess-Setup-vX.Y.Z.exe and their signed checksums
 dotnet test tests\CWAccess.Tests
 ```
+
+Releases are signed. Once, on the computer that makes releases, run `.\tools\new-signing-key.ps1`: it writes the
+private key to `%APPDATA%\CWAccess\update-signing-key.xml` (back it up, never commit or share it) and the public key to
+`src\CWAccess.Installer\update-key.xml` (commit it; it is built into the setup). `package.ps1` refuses to run without
+both, then writes `dist\SHA256SUMS.txt` and `dist\SHA256SUMS.txt.sig`. Upload all four files in `dist` to the GitHub
+release, or the setup's updater refuses it. `-SigningKey path` or `CWACCESS_SIGNING_KEY` names a key kept elsewhere.
 
 `package.ps1` also checks that `Entry.Version` in `src\CWAccess\Entry.cs` is the `<Version>` of `Directory.Build.props`,
 and every program file of the release for signs of a file-infecting virus before you publish. It never copies anything
@@ -446,9 +463,9 @@ statistics, leaderboard scores, saves and best scores as they were.
 | `achievementsay ACHIEVEMENT_WIN_HARD` | say what the mod says when that achievement is unlocked (Steam is not touched) |
 | `achievementprogress ACHIEVEMENT_KILLS_TOTAL 5` | show Steam's progress pop-up for it (5 of 100, or 1 of 100 without a number; changes nothing), to check that the mod hears and says Steam's reports. The mod says each number once, so give a new number to hear it again |
 | `sandbox on`, `sandbox off`, `sandbox` | keep the game's own writes to the player's Steam account back while testing, or let them through again (`sandbox` alone says which). Kept back: achievements, statistics, leaderboard scores and the files in Steam Cloud (the saves, and the best scores in `meta.dat`). Saving then does nothing, and a game that ends still shows its end screen. Each write kept back is logged after `sandbox: kept from Steam:`. Off whenever the game starts, and turned on only when every way the game writes to Steam is patched. `deletesave`, `restoresaves`, `bestscore`, `clearachievement` and `setstat` still write, on purpose |
-| `backupsaves` | copy the game's save files (the three slots and `meta.dat`) from Steam Cloud, byte for byte, into a new folder in `CWAccess\saves-backup` named by the time (changes nothing; an older backup is never touched) |
+| `backupsaves` | copy the game's save files (the three slots and `meta.dat`) from Steam Cloud, byte for byte, into a new folder in `CWAccess\saves-backup` named by the time, with `complete.txt` naming the save files that were not there (changes nothing; an older backup is never touched). When a save file cannot be read, no backup is made |
 | `deletesave 3` | delete save slot 3 with the game's own deletion, from Steam Cloud too (the game has no button for it); "Continue" no longer points at it. For testing saving into an empty slot and loading an empty one |
-| `restoresaves` | put the save files of the newest `backupsaves` back into Steam Cloud, checking each, and delete a save that backup does not have. Run it after a test that saved over or deleted a slot |
+| `restoresaves` | put the save files of the newest `backupsaves` back into Steam Cloud, checking each, and delete a save that was not in Steam Cloud when that backup was made (as its `complete.txt` says; a backup without it deletes nothing). Run it after a test that saved over or deleted a slot |
 | `bestscore easy 0` | set a best score (`easy`, `medium` or `hard`, as the Achievements screen names them) in `meta.dat` in Steam Cloud, for one a test game changed; the rest of the file stays as it was |
 | `help` | write every command and what it takes to the log |
 
