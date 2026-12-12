@@ -233,5 +233,102 @@ namespace CWAccess.Tests
                 Assert.Contains("AnnounceDice = True" + Environment.NewLine, saved);
             });
         }
+
+        /// <summary>
+        /// A file that cannot be read (held by another program) is never replaced by the defaults: not when the mod
+        /// starts, and not when a setting changes afterwards.
+        /// </summary>
+        [Fact]
+        public void AFileThatCannotBeReadIsNotOverwritten()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                File.WriteAllText(ini, "AnnounceDice = False\n", new UTF8Encoding(false));
+                int tries = 0;
+                Settings.ReadFile = p =>
+                {
+                    tries++;
+                    throw new IOException("in use");
+                };
+                Settings.Load(dir);
+                Assert.Equal(Settings.ReadTries, tries);
+                Assert.True(Settings.AnnounceDice.Value);
+                Settings.AnnounceRoom.Value = false;
+                Assert.Equal("AnnounceDice = False\n", File.ReadAllText(ini, Encoding.UTF8));
+            });
+        }
+
+        /// <summary>A file held for a moment (a virus scanner) is read on a later try.</summary>
+        [Fact]
+        public void AFileHeldForAMomentIsStillRead()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                File.WriteAllText(ini, "AnnounceDice = False\n", new UTF8Encoding(false));
+                int tries = 0;
+                Settings.ReadFile = p =>
+                {
+                    if (++tries == 1) throw new IOException("in use");
+                    return File.ReadAllLines(p, Encoding.UTF8);
+                };
+                Settings.Load(dir);
+                Assert.False(Settings.AnnounceDice.Value);
+                Assert.Contains("AnnounceDice = False" + Environment.NewLine, File.ReadAllText(ini, Encoding.UTF8));
+            });
+        }
+
+        /// <summary>Saving goes through a new file that then takes the old one's place, and leaves nothing beside it.</summary>
+        [Fact]
+        public void SavingReplacesTheFileWhole()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                LoadFile(dir, "AnnounceDice = False\n");
+                Settings.AnnounceDice.Value = true;
+                Assert.Contains("AnnounceDice = True" + Environment.NewLine, File.ReadAllText(ini, Encoding.UTF8));
+                Assert.Equal(new[] { ini }, Directory.GetFiles(dir));
+            });
+        }
+
+        /// <summary>A file written for the first time (there was none) leaves nothing beside it either.</summary>
+        [Fact]
+        public void AFileWrittenForTheFirstTimeLeavesNothingBesideIt()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                Settings.Load(dir);
+                Assert.Contains("AnnounceDice = True" + Environment.NewLine, File.ReadAllText(ini, Encoding.UTF8));
+                Assert.Equal(new[] { ini }, Directory.GetFiles(dir));
+            });
+        }
+
+        /// <summary>
+        /// A CWAccess.ini made read-only (to keep the settings as they are) is not changed, as before, and no
+        /// CWAccess.ini.new is left beside it.
+        /// </summary>
+        [Fact]
+        public void AReadOnlyFileIsNotChangedAndNothingIsLeftBesideIt()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                string before = LoadFile(dir, "AnnounceDice = False\n");
+                File.SetAttributes(ini, FileAttributes.ReadOnly);
+                try
+                {
+                    Settings.AnnounceDice.Value = true;
+                    Assert.Equal(before, File.ReadAllText(ini, Encoding.UTF8));
+                    Assert.Equal(new[] { ini }, Directory.GetFiles(dir));
+                }
+                finally
+                {
+                    File.SetAttributes(ini, FileAttributes.Normal);
+                }
+            });
+        }
     }
 }
