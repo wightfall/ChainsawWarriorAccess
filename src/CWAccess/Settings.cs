@@ -365,26 +365,46 @@ namespace CWAccess
 
         /// <summary>
         /// Writes the file through a new file next to it, so a game that stops halfway (a crash, the power going off)
-        /// leaves the old settings or the new ones, never half a file.
+        /// leaves the old settings or the new ones, never half a file. The new file is never left behind, also when the
+        /// file cannot be written (a CWAccess.ini made read-only).
         /// </summary>
         internal static void WriteWhole(string file, string text)
         {
             string temp = file + ".new";
-            File.WriteAllText(temp, text, new UTF8Encoding(false));
-            if (!File.Exists(file))
-            {
-                File.Move(temp, file);
-                return;
-            }
             try
             {
-                File.Replace(temp, file, null);
+                File.WriteAllText(temp, text, new UTF8Encoding(false));
+                if (!File.Exists(file))
+                {
+                    File.Move(temp, file);
+                    return;
+                }
+                try
+                {
+                    File.Replace(temp, file, null);
+                }
+                catch (Exception e) when (!(e is UnauthorizedAccessException))
+                {
+                    // A runtime without File.Replace, or a file it cannot replace (.NET refuses a read-only one with an
+                    // ArgumentException): copy over the file, as before, which fails as the old saving did.
+                    File.Copy(temp, file, true);
+                }
             }
-            catch (Exception e) when (!(e is UnauthorizedAccessException))
+            finally
             {
-                // A runtime without File.Replace: copy over the file, as before.
-                File.Copy(temp, file, true);
-                File.Delete(temp);
+                DeleteQuietly(temp);
+            }
+        }
+
+        private static void DeleteQuietly(string file)
+        {
+            try
+            {
+                if (File.Exists(file)) File.Delete(file);
+            }
+            catch (Exception e)
+            {
+                Log.Warn("Could not delete " + file + ": " + e.Message);
             }
         }
     }

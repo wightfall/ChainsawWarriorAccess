@@ -285,6 +285,11 @@ group (Speech, Sound cues, Other), Enter or Space switches a setting on or off o
 plays the sound), Left and Right change a number, a volume, the language or the speech output, I says what a sound cue
 means, and Escape or Backspace closes the settings.
 
+If `CWAccess.ini` cannot be read when the game starts (another program, such as a virus scanner, still holds it after
+a few tries), the mod uses the default settings and leaves the file as it is, so your settings come back the next time
+the game starts; changes made with F2 then last until the game closes. Saving writes a new file that then takes the
+old one's place, so a game that stops halfway never leaves half a file.
+
 - **Language** of the mod: automatic (the system language when the mod has it, otherwise English), English, Thai, or
   any other language file in `CWAccess\Languages`.
 - **Speech output**: automatic (NVDA when it runs, otherwise JAWS or the Windows voice through the mod's helper), or the
