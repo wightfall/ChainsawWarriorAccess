@@ -19,4 +19,7 @@ decomp/
 Managed/
 Assembly-CSharp*.dll
 CWAccess.ini
+
+# The private key that signs releases never goes into the repository (tools/new-signing-key.ps1 keeps it in %APPDATA%)
+*signing-key*.xml
 commands.txt

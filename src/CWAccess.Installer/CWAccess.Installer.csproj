@@ -28,6 +28,11 @@
   <ItemGroup>
     <EmbeddedResource Include="$(PkgMono_Cecil)/lib/net40/Mono.Cecil.dll" LogicalName="Mono.Cecil.dll" />
   </ItemGroup>
+  <!-- The public key that checks downloaded updates (UpdateSignature): made by tools\new-signing-key.ps1. Without it
+       the setup installs only what is built into it, and tools\package.ps1 refuses to make a release. -->
+  <ItemGroup Condition="Exists('update-key.xml')">
+    <EmbeddedResource Include="update-key.xml" LogicalName="update-key.xml" />
+  </ItemGroup>
   <!-- The release package (without this exe) is embedded so the setup also works offline: -p:PayloadZip=path. -->
   <ItemGroup Condition="'$(PayloadZip)' != '' And Exists('$(PayloadZip)')">
     <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" />

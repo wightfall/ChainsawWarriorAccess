@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -473,16 +474,27 @@ namespace CWAccess.Installer
                     if (latest == null) latest = await github.GetLatestAsync();
                     ReleaseAsset zip = latest != null ? latest.Find(AssetKind.Package) : null;
                     if (zip == null) throw new InvalidOperationException(SetupText.T("err_no_package", "No package to download was found on GitHub."));
+                    // Only a release signed with the maintainer's key is installed (UpdateSignature).
+                    string key = UpdateSignature.BuiltInKey();
+                    if (key == null) throw new UpdateVerificationException(SetupText.T("err_no_update_key", "This setup cannot check downloaded updates. Download the newest setup from the releases page instead."));
+                    ReleaseAsset sumsAsset = latest.FindNamed(UpdateSignature.SumsName);
+                    ReleaseAsset sigAsset = latest.FindNamed(UpdateSignature.SignatureName);
+                    if (sumsAsset == null || sigAsset == null) throw new UpdateVerificationException(SetupText.T("err_unsigned", "The newest release on GitHub is not signed, so it was not downloaded. Download it from the releases page instead."));
                     // Asked before anything is downloaded.
                     if (!MayInstall(installed, latest.Version))
                     {
                         SetBusy(false);
                         return;
                     }
+                    byte[] sumsFile = await github.DownloadSmallAsync(sumsAsset, UpdateSignature.MaxSmallFile);
+                    byte[] sigFile = await github.DownloadSmallAsync(sigAsset, UpdateSignature.MaxSmallFile);
+                    if (!UpdateSignature.SignatureValid(sumsFile, sigFile, key)) throw new UpdateVerificationException(SetupText.T("err_bad_signature", "The signature of the newest release on GitHub is not valid, so nothing was installed. Download the release from the releases page instead."));
+                    Dictionary<string, string> sums = UpdateSignature.ParseSums(sumsFile);
                     Event(SetupText.F("ev_downloading", "Downloading {0}...", zip.Name));
                     progress.Value = 0;
                     progress.Visible = true;
                     tempZip = await github.DownloadAsync(zip, new Progress<int>(p => progress.Value = Math.Max(0, Math.Min(100, p))));
+                    UpdateSignature.CheckFile(sums, zip.Name, tempZip);
                     ReleaseAsset setup = latest.Find(AssetKind.Setup);
                     if (setup != null)
                     {
@@ -494,10 +506,12 @@ namespace CWAccess.Installer
                         {
                             tempSetup = null;
                         }
+                        // A setup that downloaded but does not match is not used, and stops the install.
+                        if (tempSetup != null) UpdateSignature.CheckFile(sums, setup.Name, tempSetup);
                     }
                     if (tempSetup == null)
                     {
-                        // The setup is also at the top of the zip.
+                        // The setup is also at the top of the zip, whose checksum was checked above.
                         try
                         {
                             tempSetup = ModInstaller.ExtractSetup(tempZip);
