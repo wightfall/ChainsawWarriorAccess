@@ -75,10 +75,10 @@ namespace CWAccess.Game
             ["EquipmentSelect_PointsInformation"] = "Left and Right arrows switch between item types. You are only allowed 1 Gun & Hvy Weapon.\nPress Enter on items to select them or put them back. Stats show hit power & lower is better!",
             ["EquipmentSelect_SelectItemText"] = "Select item.\nPress Enter on a card to choose it, or I to hear everything printed on it.",
             ["EquipmentSelect_SelectWeaponText"] = "Select weapon.\nPress Enter on a card to choose it, or I to hear everything printed on it.",
-            ["Announcement_CombatAutoWin"] = "Your combat skill is so much higher than the enemy score, that they can't win. Choose Next to overpower them and move on.",
+            ["Announcement_CombatAutoWin"] = "Your combat skill is so much higher than the enemy score, that they can't win. Choose Fight without rolling to overpower them and move on.",
             ["Announcement_DefaultTextSecretPassage"] = "You are in a secret passage. Choose Bypass Card to skip the card, or press F to turn it over.\n\nHouse Card Info\nCurrent Deck: %deckNumber\nCurrent Card: %cardCurrent/%cardTotal",
-            ["Announcement_ShootAutoLose"] = "You can't destroy the enemy with this weapon combination. Choose Next to continue.",
-            ["Announcement_ShootAutoWin"] = "You can't fail to destroy the target with this weapon combination. Choose Next to complete their destruction.",
+            ["Announcement_ShootAutoLose"] = "You can't destroy the enemy with this weapon combination. Choose Shoot without rolling to continue.",
+            ["Announcement_ShootAutoWin"] = "You can't fail to destroy the target with this weapon combination. Choose Shoot without rolling to complete their destruction.",
         };
 
         /// <summary>The same for texts on screen that are not in the game's text table, by their English on screen.</summary>
