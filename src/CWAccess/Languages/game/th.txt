@@ -226,7 +226,7 @@ Announcement_TrapAvoidedItem = ด้วยการใช้ไอเท็ม 
 Announcement_TrapAvoidedDefault = คุณหลบกับดักได้สำเร็จ
 Announcement_PoisonComplete = ยาพิษทำลายศัตรูได้แล้ว!
 Announcement_CombatAutoLose = ค่าต่อสู้ระยะประชิดรวมกับผลทอยของศัตรูสูงเกินไป คุณชนะการต่อสู้รอบนี้ไม่ได้ คุณต้องรับการโจมตีแล้วเปลี่ยนแผน หรือหนี (ถ้าทำได้) ในรอบหน้า
-Announcement_CombatAutoWin = ฝีมือการต่อสู้ของคุณสูงกว่าคะแนนของศัตรูมาก จนมันชนะไม่ได้ เลือก ถัดไป เพื่อจัดการมันแล้วเดินหน้าต่อ
+Announcement_CombatAutoWin = ฝีมือการต่อสู้ของคุณสูงกว่าคะแนนของศัตรูมาก จนมันชนะไม่ได้ เลือก สู้โดยไม่ต้องทอย เพื่อจัดการมันแล้วเดินหน้าต่อ
 Announcement_CombatAutoWin_Slime = เมือกเอาชนะฝีมือการต่อสู้ของคุณไม่ได้ ลองนัดเสี่ยงโชคเพื่อทำลายมัน
 Announcement_HtHRoll = ผลทอยของศัตรูบวกค่าต่อสู้ระยะประชิดของมันเท่ากับ %diceenemy ด้วยค่าต่อสู้ระยะประชิดของคุณ %diceplayerhth คุณต้องทอยลูกเต๋าสองลูกให้ได้มากกว่า %diceplayerhthroll เพื่อชนะ!\nทอยให้เกิน %diceplayerhthroll เพื่อชนะ!
 Announcement_LuckShotRoll = คุณต้องทอย 1D6 ให้ได้ 5 หรือ 6 จึงจะสำเร็จ!
@@ -294,8 +294,8 @@ Announcement_ShootFailShootObject = คุณพังทะลุด้วย�
 Announcement_ShootRequiresDoor = ตอนนี้คุณต้องทอยให้ได้เท่ากับหรือมากกว่า %requiredScore เพื่อทำลายประตู (รวมตัวปรับความแม่นยำ)\n\nทอยให้ได้เท่ากับหรือมากกว่า %requiredScore!
 Announcement_ShootRequires = คุณเร็วกว่าศัตรู ตอนนี้คุณต้องทอยให้ได้เท่ากับหรือมากกว่า %requiredScore เพื่อยิงโดน (รวมตัวปรับความแม่นยำ)\n\nทอยให้ได้เท่ากับหรือมากกว่า %requiredScore เพื่อยิงโดน!
 Announcement_ShootSuccess = โจมตีสำเร็จ %targetName ถูกทำลาย!
-Announcement_ShootAutoLose = คุณทำลายศัตรูด้วยอาวุธชุดนี้ไม่ได้ เลือก ถัดไป เพื่อไปต่อ
-Announcement_ShootAutoWin = ด้วยอาวุธชุดนี้ คุณทำลายเป้าหมายได้แน่นอน เลือก ถัดไป เพื่อทำลายมันให้สิ้นซาก
+Announcement_ShootAutoLose = คุณทำลายศัตรูด้วยอาวุธชุดนี้ไม่ได้ เลือก ยิงโดยไม่ต้องทอย เพื่อไปต่อ
+Announcement_ShootAutoWin = ด้วยอาวุธชุดนี้ คุณทำลายเป้าหมายได้แน่นอน เลือก ยิงโดยไม่ต้องทอย เพื่อทำลายมันให้สิ้นซาก
 Announcement_ShootFail = คุณพลาด %targetName ยังอยู่!
 Announcement_MeleeRoll = %targetName ได้คะแนน: %targetRoll + %targetHtH = %result ค่าต่อสู้ระยะประชิดของคุณ (รวมตัวปรับ) คือ %playerHtH คุณจึงต้องทอยให้ได้มากกว่า %playerRoll เพื่อตีโดน!\n\nทอยให้ได้มากกว่า %playerRoll!
 Announcement_MeleeRollDraw = %targetName ได้คะแนน: %targetRoll + %targetHtH = %result ค่าต่อสู้ระยะประชิดของคุณ (รวมตัวปรับ) คือ %playerHtH คุณจึงต้องทอยให้ได้ %playerRoll เพื่อเสมอ!\n\nทอยให้ได้ %playerRoll เพื่อเสมอ!

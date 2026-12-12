@@ -65,7 +65,7 @@ namespace CWAccess
             ["screen_EquipmentSelection"] = "Choose a card",
             ["screen_Pause"] = "Paused",
             ["screen_CardSelect"] = "Choose an enemy",
-            ["screen_EndGame"] = "Game over",
+            ["screen_EndGame"] = "Game finished",
             ["end_score_final"] = "Final score: {0}. The screen shows {1}, the score before the end of game changes: {2}.",
             ["end_score_time"] = "time bonus plus {0}",
             ["end_score_wounds"] = "wounds lost minus {0}",

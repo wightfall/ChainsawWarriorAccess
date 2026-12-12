@@ -109,6 +109,25 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>
+        /// The game tells the player to "Choose Next", but the mod speaks that choice by its own name (choice_AT_*):
+        /// the wording names the choice as it is said, in English and in Thai.
+        /// </summary>
+        [Theory]
+        [InlineData("Announcement_CombatAutoWin", "choice_AT_AutoMelee")]
+        [InlineData("Announcement_ShootAutoLose", "choice_AT_AutoMarksman")]
+        [InlineData("Announcement_ShootAutoWin", "choice_AT_AutoMarksman")]
+        public void AnInstructionNamesTheChoiceAsTheModSaysIt(string key, string choice)
+        {
+            Assert.Contains("Choose " + Loc.Get(choice) + " to", GameText.KeyboardKeys[key]);
+            foreach (string line in GameText.KeyboardKeys.Values) Assert.DoesNotContain("Choose Next", line);
+            LanguageFile th = LanguageFile.Parse(File.ReadAllText(ThaiGame, Encoding.UTF8));
+            LanguageFile thMod = LanguageFile.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(ThaiGame)), "th.txt"), Encoding.UTF8));
+            string thaiChoice = thMod.Sections.Values.Select(s => s.TryGetValue(choice, out string v) ? v : null).First(v => v != null);
+            Assert.Contains("เลือก " + thaiChoice + " เพื่อ", th.Sections["keys"][key]);
+            Assert.DoesNotContain("ถัดไป", th.Sections["keys"][key]);
+        }
+
         [Fact]
         public void TheThaiFileHasItsOwnKeyboardWordingForEachOfThem()
         {

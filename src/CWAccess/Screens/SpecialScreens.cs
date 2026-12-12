@@ -10,7 +10,7 @@ using UnityEngine;
 namespace CWAccess.Screens
 {
     /// <summary>
-    /// Game over: the outcome and the score are read right away, and the final score when it differs from the one
+    /// Game finished (won or lost): the outcome and the score are read right away, and the final score when it differs from the one
     /// shown (the game shows the score before its last changes).
     /// </summary>
     internal sealed class EndGameScreen : GenericScreen
