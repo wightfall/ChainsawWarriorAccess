@@ -11,6 +11,9 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 & (Join-Path $PSScriptRoot "fetch-deps.ps1")
 
+# "D:\Games\Chainsaw Warrior\" would end the quoted -p:GameDir argument with \" and give MSBuild a stray quote.
+if ($GameDir) { $GameDir = $GameDir.TrimEnd('\', '/') }
+
 [xml]$props = Get-Content (Join-Path $root "Directory.Build.props")
 $version = $props.Project.PropertyGroup.Version
 $entry = Get-Content (Join-Path $root "src\CWAccess\Entry.cs") -Raw
@@ -23,7 +26,10 @@ foreach ($p in "CWAccess.Boot", "CWAccess", "CWAccess.SpeechHost") {
     if ($LASTEXITCODE -ne 0) { throw "Build of $p failed." }
 }
 if (-not $SkipTests) {
-    dotnet test "tests\CWAccess.Tests\CWAccess.Tests.csproj" -c Release
+    # The same game folder as the builds: the tests compile against it and read the game's files from it.
+    $testArgs = @("-c", "Release")
+    if ($GameDir) { $testArgs += "-p:GameDir=$GameDir" }
+    dotnet test "tests\CWAccess.Tests\CWAccess.Tests.csproj" @testArgs
     if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
 }
 

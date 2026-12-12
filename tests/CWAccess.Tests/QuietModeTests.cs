@@ -1,0 +1,307 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using CWAccess.Installer;
+using Xunit;
+
+namespace CWAccess.Tests
+{
+    /// <summary>
+    /// Quiet mode (--quiet), which a script runs without a window: it installs, uninstalls and stops with the exit code
+    /// the README lists, on a fake game folder in a temporary folder. It never looks for, patches or starts the real
+    /// game: the folder search, Steam and the "is the game running" question are replaced here.
+    /// </summary>
+    public sealed class QuietModeTests : IDisposable
+    {
+        private readonly TempGame game = new TempGame();
+        private readonly List<string> printed = new List<string>();
+        private readonly List<bool> started = new List<bool>();
+
+        public QuietModeTests()
+        {
+            SetupLog.FilePath = Path.Combine(game.Dir, "setup.log");
+        }
+
+        public void Dispose()
+        {
+            SetupLog.FilePath = null;
+            game.Dispose();
+        }
+
+        [Fact]
+        public void TheSetupLogWritesTheGregorianYearOnAThaiWindows()
+        {
+            // Thai Windows formats dates in the Buddhist calendar (2569 for 2026): seen in the setup log of this PC.
+            CultureInfo before = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = new CultureInfo("th-TH");
+            string thaiYear = DateTime.Now.ToString("yyyy");
+            try
+            {
+                SetupLog.Write("A line.");
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = before;
+            }
+            string year = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+            Assert.NotEqual(year, thaiYear);
+            string text = File.ReadAllText(SetupLog.FilePath);
+            Assert.Contains(", " + year + "-", text);
+            Assert.DoesNotContain(thaiYear + "-", text);
+        }
+
+        private ModInstaller Installer => new ModInstaller(game.Dir);
+
+        /// <summary>Quiet mode's contact with the computer, all of it fake: finding the real game fails the test.</summary>
+        private QuietHost Host(Stream package = null)
+        {
+            string setup = Path.Combine(game.Dir, "downloads", ModInstaller.SetupName);
+            Directory.CreateDirectory(Path.GetDirectoryName(setup));
+            File.WriteAllText(setup, "the setup program");
+            return new QuietHost
+            {
+                FindGame = extra => throw new InvalidOperationException("quiet mode looked for the real game"),
+                GameRunning = () => false,
+                OpenPackage = () => package,
+                SetupPath = setup,
+                StartGame = pressPlay =>
+                {
+                    started.Add(pressPlay);
+                    return true;
+                },
+                Print = printed.Add,
+            };
+        }
+
+        private int Run(QuietHost host, params string[] args)
+        {
+            return QuietMode.Run(Options.Parse(args), host);
+        }
+
+        /// <summary>A script installs the mod without a window: files, loader, updater copy, language, and the game started.</summary>
+        [Fact]
+        public void QuietModeInstallsIntoTheFolderGivenAndCopiesItselfAsTheUpdater()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir, "--mod-language", "th", "--start-game"));
+            ModInstaller inst = Installer;
+            Assert.Equal(LoaderState.Ready, inst.CheckLoader());
+            Assert.Equal("the setup program", File.ReadAllText(inst.UpdaterPath));
+            Assert.Equal("th", inst.ReadLanguage());
+            Assert.Equal(new[] { true }, started);
+            Assert.Contains(printed, l => l == "Copied 3 files to " + inst.ModDir + ".");
+            Assert.Equal("Done.", printed.Last());
+            // Quiet mode has no window: what it did is in the setup log too.
+            Assert.Contains("Copied 3 files to", File.ReadAllText(SetupLog.FilePath));
+        }
+
+        /// <summary>A mistyped --game, or --game without a folder, never sends quiet mode to another copy of the game.</summary>
+        [Fact]
+        public void AFolderThatIsNoGameIsNeverSwappedForAnother()
+        {
+            string notGame = Path.Combine(game.Dir, "not-a-game");
+            Directory.CreateDirectory(notGame);
+            Assert.Equal(ExitCode.NoGame, Run(Host(TempGame.Package()), "--quiet", "--game", notGame));
+            Assert.Equal(ExitCode.NoGame, Run(Host(TempGame.Package()), "/s", "/game"));
+            Assert.Empty(Directory.GetFileSystemEntries(notGame));
+            Assert.False(Installer.HasModFiles);
+            Assert.Equal(new[] { "Not a Chainsaw Warrior folder (it has no CWSteamPC.exe): " + notGame + ". Nothing was changed.", "--game needs the game's folder after it. Nothing was changed." }, printed);
+        }
+
+        /// <summary>Without --game quiet mode looks next to itself and in the folder above (then Steam's libraries).</summary>
+        [Fact]
+        public void WithoutAFolderQuietModeLooksNextToItselfAndSaysTwoWhenNothingIsFound()
+        {
+            QuietHost host = Host(TempGame.Package());
+            var asked = new List<string>();
+            host.FindGame = extra =>
+            {
+                asked.AddRange(extra);
+                return null;
+            };
+            Assert.Equal(ExitCode.NoGame, Run(host, "--quiet"));
+            Assert.Equal(new[] { Path.GetDirectoryName(host.SetupPath), game.Dir }, asked);
+            host.FindGame = extra => game.Dir;
+            Assert.Equal(ExitCode.Done, Run(host, "--quiet"));
+            Assert.True(Installer.IsPatched);
+        }
+
+        [Fact]
+        public void WhileTheGameRunsQuietModeSaysThreeAndChangesNothing()
+        {
+            QuietHost host = Host(TempGame.Package());
+            host.GameRunning = () => true;
+            Assert.Equal(ExitCode.GameRunning, Run(host, "--quiet", "--game", game.Dir));
+            Assert.False(Installer.HasModFiles);
+            Assert.Equal(game.Original, File.ReadAllBytes(Installer.AssemblyPath));
+        }
+
+        /// <summary>--quiet --uninstall puts the game's file back and keeps the player's settings for a later install.</summary>
+        [Fact]
+        public void QuietUninstallRemovesTheModAndKeepsTheSettings()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "-s", "--game", game.Dir));
+            ModInstaller inst = Installer;
+            string ini = Path.Combine(inst.ModDir, "CWAccess.ini");
+            File.WriteAllText(ini, "AnnounceDice = False\n");
+            Assert.Equal(ExitCode.Done, Run(Host(), "--quiet", "--uninstall", "--game", game.Dir));
+            Assert.Equal(LoaderState.Off, inst.CheckLoader());
+            Assert.Equal(game.Original, File.ReadAllBytes(inst.AssemblyPath));
+            Assert.Equal(new[] { ini }, Directory.GetFiles(inst.ModDir, "*", SearchOption.AllDirectories));
+        }
+
+        [Fact]
+        public void UninstallingAGameWithoutTheModSaysSoAndChangesNothing()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(), "--quiet", "--uninstall", "--game", game.Dir));
+            Assert.Contains(printed, l => l.StartsWith("Nothing to uninstall"));
+            Assert.Equal(game.Original, File.ReadAllBytes(Installer.AssemblyPath));
+            Assert.False(Directory.Exists(Installer.ModDir));
+        }
+
+        [Fact]
+        public void WithoutAPackageOrTheModsFilesQuietModeSaysFour()
+        {
+            Assert.Equal(ExitCode.NoPackage, Run(Host(), "--quiet", "--game", game.Dir));
+            Assert.False(Installer.HasModFiles);
+        }
+
+        /// <summary>Run from an extracted release zip (no package built in), quiet mode sets up the loader for the files there.</summary>
+        [Fact]
+        public void WithTheModsFilesInPlaceQuietModeSetsUpTheLoader()
+        {
+            ModInstaller inst = Installer;
+            Directory.CreateDirectory(inst.ModDir);
+            File.Copy(typeof(CWAccess.Boot.Loader).Assembly.Location, Path.Combine(inst.ModDir, ModInstaller.BootDll));
+            Assert.Equal(ExitCode.Done, Run(Host(), "--quiet", "--game", game.Dir));
+            Assert.True(inst.IsPatched);
+        }
+
+        /// <summary>--mod-language takes a language code only: anything else could write other settings into CWAccess.ini.</summary>
+        [Theory]
+        [InlineData("th\nCommandFile = true")]
+        [InlineData("th\n")]
+        [InlineData("..\\evil")]
+        [InlineData("")]
+        public void AModLanguageThatIsNoLanguageCodeChangesNothing(string code)
+        {
+            Assert.Equal(ExitCode.Failed, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir, "--mod-language", code));
+            Assert.False(Installer.HasModFiles);
+        }
+
+        /// <summary>
+        /// When Windows refuses to write the game's file, quiet mode says 5 (run it as administrator) and the game is as it
+        /// was; once the file can be written, running the setup again finishes the install.
+        /// </summary>
+        [Fact]
+        public void WhenWindowsRefusesToWriteQuietModeSaysFive()
+        {
+            ModInstaller inst = Installer;
+            File.SetAttributes(inst.AssemblyPath, FileAttributes.ReadOnly);
+            try
+            {
+                Assert.Equal(ExitCode.AccessDenied, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+                Assert.Equal(game.Original, File.ReadAllBytes(inst.AssemblyPath));
+                Assert.False(inst.IsPatched);
+                File.SetAttributes(inst.AssemblyPath, FileAttributes.Normal);
+                Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+                Assert.True(inst.IsPatched);
+                Assert.Equal(game.Original, File.ReadAllBytes(inst.BackupPath));
+                inst.Uninstall(keepSettings: false, report: null);
+                Assert.Equal(game.Original, File.ReadAllBytes(inst.AssemblyPath));
+                Assert.False(File.Exists(inst.BackupPath));
+            }
+            finally
+            {
+                File.SetAttributes(inst.AssemblyPath, FileAttributes.Normal);
+            }
+        }
+
+        [Fact]
+        public void EveryOptionAndItsOtherSpellingsAreUnderstood()
+        {
+            foreach (string q in new[] { "--quiet", "/quiet", "-quiet", "--s", "/s", "-s", "/S", "--QUIET" }) Assert.True(Options.Parse(new[] { q }).Quiet, q);
+            foreach (string i in new[] { "--install", "/install", "-install", "/INSTALL" }) Assert.True(Options.Parse(new[] { i }).InstallNow, i);
+            foreach (string u in new[] { "--uninstall", "/uninstall", "-uninstall" }) Assert.True(Options.Parse(new[] { u }).Uninstall, u);
+            foreach (string s in new[] { "--start-game", "/start-game", "-start-game" }) Assert.True(Options.Parse(new[] { s }).StartGame, s);
+            Assert.Equal(@"D:\Games\CW", Options.Parse(new[] { "/game", "\"D:\\Games\\CW\"" }).GameDir);
+            Assert.Equal("th", Options.Parse(new[] { "-mod-language", "th" }).ModLanguage);
+            Assert.Equal(string.Empty, Options.Parse(new[] { "--game" }).GameDir);
+            Assert.Null(Options.Parse(new[] { "--install" }).GameDir);
+            Assert.Null(Options.Parse(new[] { "--mod-language" }).ModLanguage);
+        }
+
+        /// <summary>The README lists every option, its other spellings and every exit code of quiet mode.</summary>
+        [Fact]
+        public void TheReadmeNamesEveryOptionAndExitCode()
+        {
+            string readme = File.ReadAllText(Path.Combine(TestPaths.Root, "README.md"), Encoding.UTF8);
+            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "/s", "-s", "--s", "/install", "-install" })
+            {
+                Assert.True(readme.Contains("`" + option), option);
+            }
+            foreach (FieldInfo f in typeof(ExitCode).GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                Assert.True(readme.Contains("| " + f.GetValue(null) + " |"), f.Name);
+            }
+        }
+
+        /// <summary>A game folder in a temporary folder: the game's own DLLs, copied (only read) from the real game.</summary>
+        private sealed class TempGame : IDisposable
+        {
+            public readonly string Dir = TestPaths.NewTempDir();
+            public readonly byte[] Original;
+
+            public TempGame()
+            {
+                string managed = Path.Combine(Dir, ModInstaller.DataDir, "Managed");
+                Directory.CreateDirectory(managed);
+                File.WriteAllText(Path.Combine(Dir, ModInstaller.GameExe), string.Empty);
+                foreach (string dll in new[] { "UnityEngine.dll", "Assembly-CSharp-firstpass.dll" }) File.Copy(Path.Combine(TestPaths.Managed, dll), Path.Combine(managed, dll));
+                File.Copy(TestPaths.OriginalAssembly, Path.Combine(managed, "Assembly-CSharp.dll"));
+                Original = File.ReadAllBytes(Path.Combine(managed, "Assembly-CSharp.dll"));
+            }
+
+            /// <summary>A release package: the loader, the mod and a language file.</summary>
+            public static MemoryStream Package()
+            {
+                var ms = new MemoryStream();
+                using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
+                {
+                    Add(zip, "CWAccess/" + ModInstaller.BootDll, File.ReadAllBytes(typeof(CWAccess.Boot.Loader).Assembly.Location));
+                    Add(zip, "CWAccess/CWAccess.dll", File.ReadAllBytes(typeof(CWAccess.Entry).Assembly.Location));
+                    Add(zip, "CWAccess/Languages/th.txt", Encoding.UTF8.GetBytes("# Language: ไทย\n"));
+                }
+                ms.Position = 0;
+                return ms;
+            }
+
+            private static void Add(ZipArchive zip, string name, byte[] bytes)
+            {
+                using (Stream s = zip.CreateEntry(name).Open()) s.Write(bytes, 0, bytes.Length);
+            }
+
+            public void Dispose()
+            {
+                // A file Cecil read can stay locked for a moment; read-only files are made writable first.
+                for (int i = 0; i < 30 && Directory.Exists(Dir); i++)
+                {
+                    try
+                    {
+                        foreach (string f in Directory.GetFiles(Dir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+                        Directory.Delete(Dir, true);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        Thread.Sleep(100);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -40,7 +41,8 @@ namespace CWAccess
             f.Sections[section] = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string raw in (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
             {
-                string line = raw.Trim().TrimStart('\uFEFF');
+                // A byte order mark first (text decoded without removing it), then spaces: "\uFEFF # Language: X".
+                string line = raw.TrimStart('\uFEFF').Trim();
                 if (line.Length == 0) continue;
                 if (line.StartsWith("#"))
                 {
@@ -73,22 +75,31 @@ namespace CWAccess
             return f;
         }
 
-        /// <summary>True when both texts use the same {0}, {1} ... placeholders (a translation must keep them all).</summary>
+        /// <summary>
+        /// True when both texts use the same {0}, {1} ... placeholders (a translation must keep them all). A text with a
+        /// placeholder whose number cannot be read ({99999999999}, or Thai digits) never matches, so English is used.
+        /// </summary>
         public static bool PlaceholdersMatch(string english, string translated)
         {
-            return PlaceholderSet(english) == PlaceholderSet(translated);
+            string a = PlaceholderSet(english);
+            return a != null && a == PlaceholderSet(translated);
         }
 
+        /// <summary>"0,1," for "{1} of {0}"; null when a placeholder's number cannot be read.</summary>
         private static string PlaceholderSet(string s)
         {
             var found = new SortedDictionary<int, bool>();
-            foreach (Match m in Placeholder.Matches(s ?? string.Empty)) found[int.Parse(m.Groups[1].Value)] = true;
+            foreach (Match m in Placeholder.Matches(s ?? string.Empty))
+            {
+                // \d also matches other alphabets' digits, which int cannot read; too many digits do not fit in an int.
+                if (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int n)) return null;
+                found[n] = true;
+            }
             var sb = new StringBuilder();
             foreach (int k in found.Keys) sb.Append(k).Append(',');
             return sb.ToString();
         }
 
-        /// <summary>A file in the same format, every key with its English text (for translators).</summary>
         /// <summary>
         /// Writes "key = text" lines under "##### Category" headings (search for ##### to jump between them): the
         /// categories in the given order, unknown ones last, each keeping the order of its entries.
@@ -115,6 +126,7 @@ namespace CWAccess
             }
         }
 
+        /// <summary>A file in the same format, every key with its English text (for translators).</summary>
         public static string Template(IEnumerable<KeyValuePair<string, string>> english, string header)
         {
             var sb = new StringBuilder();

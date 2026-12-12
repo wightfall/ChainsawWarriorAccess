@@ -63,6 +63,26 @@ namespace CWAccess.Tests
         }
 
         [Fact]
+        public void NumbersTypedOutOfRangeAreBroughtIntoRange()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "CWAccess.ini"), "TimeEveryMinutes = -5\nCueVolume = 500\nCue.Move = -20\n");
+                Settings.ResetAll();
+                Settings.Load(dir);
+                Assert.Equal(0, Settings.TimeEveryMinutes.Value);
+                Assert.Equal(100, Settings.CueVolume.Value);
+                Assert.Equal(0, Settings.CueVolumes[Cue.Move].Value);
+            }
+            finally
+            {
+                Settings.ResetAll();
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public void EveryCueHasAVolumeSetting()
         {
             foreach (Cue c in Enum.GetValues(typeof(Cue))) Assert.True(Settings.CueVolumes.ContainsKey(c));
@@ -130,22 +150,47 @@ namespace CWAccess.Tests
             Assert.True(missing.Count == 0, "No explanation for: " + string.Join(", ", missing));
         }
 
+        /// <summary>
+        /// Every R.Get, R.GetStatic, R.Set, R.Call and R.Field call of the mod names a member the game has. Type arguments
+        /// may nest (a Dictionary of string and GameObject) and the object may be any expression; a call whose member name
+        /// is not a plain "text" cannot be checked, and fails the test instead of being skipped.
+        /// </summary>
         [Fact]
         public void EveryReflectedMemberExistsInTheGame()
         {
             var names = new HashSet<string>(MemberNames(Game.Value));
             var unity = new HashSet<string>(typeof(UnityEngine.RaycastHit).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Select(f => f.Name));
+            // R.Member, type arguments nested to any depth, "(", the object up to the first comma outside brackets, the name.
+            var call = new Regex(@"(?<!\w)R\.(?:GetStatic|Get|Set|Call|Field)\s*"
+                                 + @"(?:<(?>[^<>]+|<(?<a>)|>(?<-a>))*(?(a)(?!))>)?\s*\(\s*"
+                                 + @"(?>[^,()<>\[\]""]+|""(?:[^""\\]|\\.)*""|[(<\[](?<b>)|[)>\]](?<-b>)|(?(b),|(?!)))+(?(b)(?!))"
+                                 + @",\s*""(?<name>[A-Za-z_][A-Za-z0-9_]*)""");
+            // Every use of those members, to find the calls the pattern above cannot read.
+            var use = new Regex(@"(?<!\w)R\.(?:GetStatic|Get|Set|Call|Field)\b");
+            var comment = new Regex(@"//[^\n]*|/\*(?:[^*]|\*(?!/))*\*/");
             var missing = new SortedSet<string>();
+            var unread = new SortedSet<string>();
+            int found = 0;
             foreach (string path in Directory.GetFiles(TestPaths.ModSource, "*.cs", SearchOption.AllDirectories))
             {
                 if (path.Contains("\\obj\\") || path.Contains("\\bin\\")) continue;
-                string src = File.ReadAllText(path);
-                foreach (Match m in Regex.Matches(src, "R\\.(?:Get|GetStatic|Set|Call)(?:<[^>]+>)?\\([^,]+,\\s*\"([A-Za-z_][A-Za-z0-9_]*)\""))
+                // Comments may mention R's methods; their line breaks stay, so line numbers still match.
+                string src = comment.Replace(File.ReadAllText(path), m => new string('\n', m.Value.Count(ch => ch == '\n')));
+                var read = new HashSet<int>();
+                foreach (Match m in call.Matches(src))
                 {
-                    string n = m.Groups[1].Value;
+                    read.Add(m.Index);
+                    found++;
+                    string n = m.Groups["name"].Value;
                     if (!names.Contains(n) && !unity.Contains(n)) missing.Add(n + " (" + Path.GetFileName(path) + ")");
                 }
+                foreach (Match m in use.Matches(src))
+                {
+                    if (!read.Contains(m.Index)) unread.Add(Path.GetFileName(path) + " line " + (src.Take(m.Index).Count(ch => ch == '\n') + 1));
+                }
             }
+            Assert.True(found > 0, "No R calls found in " + TestPaths.ModSource);
+            Assert.True(unread.Count == 0, "R calls whose member name is not a plain \"text\": " + string.Join(", ", unread));
             Assert.True(missing.Count == 0, "Not found in the game: " + string.Join(", ", missing));
         }
 

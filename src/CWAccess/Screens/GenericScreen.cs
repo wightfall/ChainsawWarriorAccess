@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using CWAccess.Game;
 using CWAccess.Nav;
 using CWAccess.Patches;
@@ -27,6 +28,12 @@ namespace CWAccess.Screens
         /// <summary>Start on the first item (texts included) instead of the first button.</summary>
         protected bool focusFirstItem;
 
+        // Where the focus was when this screen was last left, and, after the game's question box over it closed, the
+        // place to go back to (main menu, Quit, No comes back on Quit).
+        private FocusMark leftAt;
+        private FocusMark returnTo;
+        private FocusMark pendingReturn;
+
         public GenericScreen(string name, GameObject root)
         {
             this.name = name;
@@ -51,11 +58,15 @@ namespace CWAccess.Screens
                     options.Descriptions["Button_Easy"] = "Text_Easy";
                     options.Descriptions["Button_Medium"] = "Text_Medium";
                     options.Descriptions["Button_Hard"] = "Text_Hard";
+                    // The buttons say "Easy", "Medium" and "hard": the names the mod uses everywhere else instead.
+                    options.Captions["Button_Easy"] = "difficulty_GD_Easy";
+                    options.Captions["Button_Medium"] = "difficulty_GD_Medium";
+                    options.Captions["Button_Hard"] = "difficulty_GD_Classic";
                     break;
             }
         }
 
-        public override string Id => "screen:" + name + ":" + (root != null ? root.GetInstanceID() : 0);
+        public override string Id => "screen:" + name + ":" + UnityObj.Id(root);
 
         public override string Title()
         {
@@ -72,34 +83,63 @@ namespace CWAccess.Screens
         /// <summary>Each item goes into the group of the object above it whose name starts with prefix.</summary>
         private static void GroupByAncestor(List<NavItem> items, string prefix)
         {
-            foreach (NavItem item in items)
+            foreach (NavItem item in items) item.Group = UnityObj.Alive(item.Go) ? AncestorStartingWith(item.Go, prefix) ?? "screen" : "screen";
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string AncestorStartingWith(GameObject go, string prefix)
+        {
+            for (Transform t = go.transform; t != null; t = t.parent)
             {
-                string group = "screen";
-                for (Transform t = item.Go != null ? item.Go.transform : null; t != null; t = t.parent)
-                {
-                    if (t.name.StartsWith(prefix))
-                    {
-                        group = t.name;
-                        break;
-                    }
-                }
-                item.Group = group;
+                if (t.name.StartsWith(prefix)) return t.name;
             }
+            return null;
+        }
+
+        public override void OnEnter()
+        {
+            pendingReturn = returnTo;
+            returnTo = null;
+        }
+
+        public override void OnLeave()
+        {
+            leftAt = Navigator.MarkFocus();
+        }
+
+        /// <summary>Every frame: a load started from this menu that failed with an error is said.</summary>
+        public override void Tick()
+        {
+            SaveLoad.CheckLoad();
+        }
+
+        /// <summary>The game's question box over this screen closed: the focus goes back where it was.</summary>
+        internal void BackFromQuestion()
+        {
+            returnTo = leftAt;
         }
 
         public override int InitialFocus(List<NavItem> items)
         {
+            FocusMark back = pendingReturn;
+            pendingReturn = null;
+            // Only to an item that is still there (a button the answer removed is not looked for).
+            if (back != null && back.Key != null)
+            {
+                int i = items.FindIndex(x => x != null && x.Key == back.Key);
+                if (i >= 0) return i;
+            }
             if (focusFirstItem) return 0;
             return base.InitialFocus(items);
         }
 
         /// <summary>The back button Escape presses now, or null.</summary>
-        private GameObject BackButton()
+        protected virtual GameObject BackButton()
         {
             foreach (string b in backButtons)
             {
-                GameObject go = Board.FindChildNamed(root.transform, b);
-                if (go != null && go.activeInHierarchy && UIScan.IsEnabled(go)) return go;
+                GameObject go = UnityObj.FindChild(root, b);
+                if (UIScan.IsEnabled(go)) return go;
             }
             return null;
         }
@@ -107,20 +147,31 @@ namespace CWAccess.Screens
         public override bool Back()
         {
             GameObject go = BackButton();
-            if (go == null) return false;
+            if (!UnityObj.Alive(go)) return false;
             ClickPatches.Click(go);
             return true;
         }
 
         public override string BackHelp()
         {
-            return BackButton() != null ? Loc.Get(backHelp) : null;
+            return UnityObj.Alive(BackButton()) ? Loc.Get(backHelp) : null;
+        }
+
+        /// <summary>The item of the object with this name, or -1.</summary>
+        protected static int IndexOfObject(List<NavItem> items, string objectName)
+        {
+            return items.FindIndex(x => x != null && UnityObj.Alive(x.Go) && UnityObj.Name(x.Go) == objectName);
         }
     }
 
-    /// <summary>The yes / no question box (quit, overwrite save, reveal cards).</summary>
+    /// <summary>
+    /// The game's yes / no question box (quit, overwrite a save, reveal the shop's cards). The focus starts on No, so
+    /// Enter pressed once too often cannot quit, overwrite or spend anything.
+    /// </summary>
     internal sealed class ConfirmDialog : GenericScreen
     {
+        private GenericScreen under;
+
         public ConfirmDialog(GameObject root) : base("Confirm", root)
         {
             backButtons = new[] { "Button_No" };
@@ -135,20 +186,35 @@ namespace CWAccess.Screens
 
         public override string Intro()
         {
-            CConfirmOverlay c = root.GetComponent<CConfirmOverlay>();
-            return c != null ? G.LabelText(R.Get<UILabel>(c, "mpText")) : null;
+            CConfirmOverlay c = UnityObj.Get<CConfirmOverlay>(root);
+            return UnityObj.Alive(c) ? G.LabelText(R.Get<UILabel>(c, "mpText")) : null;
         }
 
         public override List<NavItem> Build()
         {
             List<NavItem> items = base.Build();
-            string question = Intro();
             items.Insert(0, NavItem.Label("question", () => Intro()));
             return items;
         }
 
+        public override void OnEnter()
+        {
+            base.OnEnter();
+            // The box opens over the game's current screen, which stays current under it.
+            under = ScreenTracker.ForScreen(G.CurrentScreen) as GenericScreen;
+        }
+
+        public override void OnLeave()
+        {
+            base.OnLeave();
+            if (under != null) under.BackFromQuestion();
+            under = null;
+        }
+
         public override int InitialFocus(List<NavItem> items)
         {
+            int no = IndexOfObject(items, "Button_No");
+            if (no >= 0) return no;
             return items.Count > 1 ? 1 : 0;
         }
     }

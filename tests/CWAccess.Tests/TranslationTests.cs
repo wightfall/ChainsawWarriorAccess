@@ -11,17 +11,6 @@ using Xunit;
 
 namespace CWAccess.Tests
 {
-    /// <summary>The game's text table is a private static field; the tests give it a few texts of their own.</summary>
-    internal static class FakeGameTable
-    {
-        private static readonly FieldInfo Field = typeof(CLocalisationManager).GetField("mpCurrentLanguage", BindingFlags.Static | BindingFlags.NonPublic);
-
-        public static void Set(Dictionary<string, string> table)
-        {
-            Field.SetValue(null, table);
-        }
-    }
-
     [Collection("game table")]
     public class GameTextTests : IDisposable
     {
@@ -108,6 +97,38 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>
+        /// The screen texts of the template a game wrote before stay in it: the next game may not visit those screens (the
+        /// tutorial's, say). Not a placeholder of the scene files, though.
+        /// </summary>
+        [Fact]
+        public void TheTemplateKeepsTheScreenTextsOfEarlierGames()
+        {
+            // A new game: nothing collected, no template written yet.
+            GameText.ResetForTests();
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                string folder = GameText.GameDir(dir);
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "template.txt"),
+                    "[keys]\r\nFrontEnd_NewGame = New Game\r\n[texts]\r\nThis is the game-time clock (see top-left) = This is the game-time clock\r\nNew Label = New Label\r\n",
+                    new UTF8Encoding(true));
+                string path = GameText.WriteTemplate(dir);
+                LanguageFile f = LanguageFile.Parse(File.ReadAllText(path, Encoding.UTF8));
+                Assert.Equal(new[] { "This is the game-time clock (see top-left)" }, f.Sections["texts"].Keys.ToArray());
+                // The keyboard wording comes from the mod, not from the earlier file.
+                Assert.Equal("This is the game-time clock (see top-left)", f.Sections["texts"]["This is the game-time clock (see top-left)"]);
+                // Written again in the same game: still there, once.
+                f = LanguageFile.Parse(File.ReadAllText(GameText.WriteTemplate(dir), Encoding.UTF8));
+                Assert.Equal(new[] { "This is the game-time clock (see top-left)" }, f.Sections["texts"].Keys.ToArray());
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Theory]
         [InlineData("New Game", true)]
         [InlineData("000000", false)]
@@ -124,6 +145,17 @@ namespace CWAccess.Tests
     {
         private static readonly string ThaiGame = Path.Combine(TestPaths.ModSource, "Languages", "game", "th.txt");
 
+        private static readonly string GameTemplate = Path.Combine(Path.GetDirectoryName(TestPaths.Managed), "..", "CWAccess", "Languages", "game", "template.txt");
+
+        /// <summary>Needs the game's whole text table, which the mod writes where the game ran with it; skipped (with the reason) elsewhere.</summary>
+        private sealed class GameTextsFactAttribute : FactAttribute
+        {
+            public GameTextsFactAttribute()
+            {
+                if (!File.Exists(GameTemplate)) Skip = "Needs " + GameTemplate + ": start the game once with the mod (or use the gametemplate debug command).";
+            }
+        }
+
         [Fact]
         public void ThaiGameFileIsWellFormed()
         {
@@ -135,12 +167,10 @@ namespace CWAccess.Tests
         }
 
         /// <summary>When the game has written its template on this computer, every Thai key exists and keeps its %words.</summary>
-        [Fact]
+        [GameTextsFact]
         public void ThaiGameKeysMatchTheGame()
         {
-            string template = Path.Combine(Path.GetDirectoryName(TestPaths.Managed), "..", "CWAccess", "Languages", "game", "template.txt");
-            if (!File.Exists(template)) return;
-            Dictionary<string, string> english = LanguageFile.Parse(File.ReadAllText(template, Encoding.UTF8)).Sections["keys"];
+            Dictionary<string, string> english = LanguageFile.Parse(File.ReadAllText(GameTemplate, Encoding.UTF8)).Sections["keys"];
             Dictionary<string, string> thai = LanguageFile.Parse(File.ReadAllText(ThaiGame, Encoding.UTF8)).Sections["keys"];
             var problems = new List<string>();
             var token = new Regex("%[A-Za-z]+");
