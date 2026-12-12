@@ -207,6 +207,18 @@ namespace CWAccess
         private static string path;
         private static bool loading = true;
 
+        /// <summary>
+        /// True when CWAccess.ini was there but could not be read at the start: the mod then never writes it, so the
+        /// player's settings are not replaced by the defaults (changes made with F2 apply until the game closes).
+        /// </summary>
+        private static bool readFailed;
+
+        /// <summary>Tries to read the file before giving up: a virus scanner or an editor can hold it for a moment.</summary>
+        internal const int ReadTries = 4;
+
+        /// <summary>Tests: what reads the file (File.ReadAllLines), so a file that cannot be read can be made up.</summary>
+        internal static Func<string, string[]> ReadFile = p => File.ReadAllLines(p, Encoding.UTF8);
+
         /// <summary>The first lines of the file, for people who edit it by hand.</summary>
         private static readonly string[] Header =
         {
@@ -235,14 +247,16 @@ namespace CWAccess
         {
             path = Path.Combine(dir, "CWAccess.ini");
             loading = true;
+            readFailed = false;
             // The file alone decides, even when the settings were changed before (the tests load several files).
             foreach (ISetting s in all) s.Reset();
             try
             {
-                if (File.Exists(path))
+                string[] lines = File.Exists(path) ? ReadWithRetries(path) : null;
+                if (lines != null)
                 {
                     var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (string raw in File.ReadAllLines(path, Encoding.UTF8))
+                    foreach (string raw in lines)
                     {
                         string line = raw.Trim();
                         if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";") || line.StartsWith("[")) continue;
@@ -262,7 +276,9 @@ namespace CWAccess
             }
             catch (Exception e)
             {
-                Log.Error("Could not read settings: " + e.Message);
+                // Writing now would replace the player's settings with the defaults: the file is left as it is.
+                readFailed = true;
+                Log.Error("Could not read settings, so CWAccess.ini is not changed until the game starts again: " + e.Message);
             }
             loading = false;
             Log.LogSpeech = LogSpeech.Value;
@@ -278,6 +294,22 @@ namespace CWAccess
                 }
             }
             Save();
+        }
+
+        /// <summary>The file's lines; a file still held by another program is tried again a few times.</summary>
+        private static string[] ReadWithRetries(string file)
+        {
+            for (int i = 1; ; i++)
+            {
+                try
+                {
+                    return ReadFile(file);
+                }
+                catch (IOException) when (i < ReadTries)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+            }
         }
 
         /// <summary>Separate so that loading settings works outside Unity too (the tests).</summary>
@@ -304,13 +336,15 @@ namespace CWAccess
         {
             path = null;
             loading = false;
+            readFailed = false;
+            ReadFile = p => File.ReadAllLines(p, Encoding.UTF8);
             foreach (ISetting s in all) s.Reset();
             Log.LogSpeech = LogSpeech.Value;
         }
 
         public static void Save()
         {
-            if (loading || path == null) return;
+            if (loading || path == null || readFailed) return;
             try
             {
                 var sb = new StringBuilder();
@@ -321,11 +355,36 @@ namespace CWAccess
                     sb.AppendLine("# " + s.Description);
                     sb.AppendLine(s.Key + " = " + s.Text);
                 }
-                File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+                WriteWhole(path, sb.ToString());
             }
             catch (Exception e)
             {
                 Log.Error("Could not save settings: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// Writes the file through a new file next to it, so a game that stops halfway (a crash, the power going off)
+        /// leaves the old settings or the new ones, never half a file.
+        /// </summary>
+        internal static void WriteWhole(string file, string text)
+        {
+            string temp = file + ".new";
+            File.WriteAllText(temp, text, new UTF8Encoding(false));
+            if (!File.Exists(file))
+            {
+                File.Move(temp, file);
+                return;
+            }
+            try
+            {
+                File.Replace(temp, file, null);
+            }
+            catch (Exception e) when (!(e is UnauthorizedAccessException))
+            {
+                // A runtime without File.Replace: copy over the file, as before.
+                File.Copy(temp, file, true);
+                File.Delete(temp);
             }
         }
     }
