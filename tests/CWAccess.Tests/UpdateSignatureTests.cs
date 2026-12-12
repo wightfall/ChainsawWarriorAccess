@@ -112,5 +112,24 @@ namespace CWAccess.Tests
             Assert.Null(r.FindNamed("other.txt"));
             Assert.Null(new Release { Assets = null }.FindNamed(UpdateSignature.SumsName));
         }
+
+        /// <summary>
+        /// The setup finds the public key built into it, the one in src\CWAccess.Installer\update-key.xml. It holds no
+        /// private part (the private key must never be built into the setup) and is big enough to be accepted.
+        /// </summary>
+        [Fact]
+        public void TheSetupHasThePublicKeyOfTheRepositoryBuiltIn()
+        {
+            string file = Path.Combine(TestPaths.InstallerSource, UpdateSignature.KeyResource);
+            string builtIn = UpdateSignature.BuiltInKey();
+            Assert.NotNull(builtIn);
+            Assert.Equal(File.ReadAllText(file).Trim(), builtIn.Trim());
+            Assert.DoesNotMatch("<(D|P|Q|DP|DQ|InverseQ)>", builtIn);
+            using (RSA rsa = RSA.Create())
+            {
+                rsa.FromXmlString(builtIn);
+                Assert.True(rsa.KeySize >= UpdateSignature.MinKeyBits);
+            }
+        }
     }
 }

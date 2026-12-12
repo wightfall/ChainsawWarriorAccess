@@ -178,5 +178,71 @@ namespace CWAccess.Tests
                 server.Stop();
             }
         }
+
+        /// <summary>A server on this computer that answers the next request with this body.</summary>
+        private static Task Answer(TcpListener server, byte[] body)
+        {
+            return Task.Run(() =>
+            {
+                using (TcpClient c = server.AcceptTcpClient())
+                {
+                    NetworkStream s = c.GetStream();
+                    var buffer = new byte[4096];
+                    s.Read(buffer, 0, buffer.Length);
+                    byte[] head = Encoding.ASCII.GetBytes("HTTP/1.0 200 OK\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
+                    s.Write(head, 0, head.Length);
+                    s.Write(body, 0, body.Length);
+                }
+            });
+        }
+
+        /// <summary>The checksums and their signature are downloaded whole, into memory.</summary>
+        [Fact]
+        public async Task ASmallReleaseFileIsDownloadedWhole()
+        {
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            try
+            {
+                int port = ((IPEndPoint)server.LocalEndpoint).Port;
+                byte[] body = Encoding.ASCII.GetBytes(new string('a', 64) + "  ChainsawWarriorAccess-v0.3.9.zip\n");
+                Task answer = Answer(server, body);
+                var asset = new ReleaseAsset { Name = "SHA256SUMS.txt", Url = "http://127.0.0.1:" + port + "/sums", Size = body.Length };
+                Assert.Equal(body, await new GitHubClient().DownloadSmallAsync(asset, 1024));
+                await answer;
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }
+
+        /// <summary>A file GitHub lists as bigger than allowed is not downloaded at all.</summary>
+        [Fact]
+        public async Task AReleaseFileListedAsTooBigIsNotDownloaded()
+        {
+            var asset = new ReleaseAsset { Name = "SHA256SUMS.txt", Url = "http://127.0.0.1:9/never-asked", Size = 65 };
+            await Assert.ThrowsAsync<InvalidDataException>(() => new GitHubClient().DownloadSmallAsync(asset, 64));
+        }
+
+        /// <summary>A file that arrives bigger than allowed is refused, whatever size GitHub listed for it.</summary>
+        [Fact]
+        public async Task AReleaseFileThatArrivesTooBigIsRefused()
+        {
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            try
+            {
+                int port = ((IPEndPoint)server.LocalEndpoint).Port;
+                Task answer = Answer(server, new byte[65]);
+                var asset = new ReleaseAsset { Name = "SHA256SUMS.txt.sig", Url = "http://127.0.0.1:" + port + "/sig", Size = 10 };
+                await Assert.ThrowsAsync<InvalidDataException>(() => new GitHubClient().DownloadSmallAsync(asset, 64));
+                await answer;
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }
     }
 }
