@@ -67,6 +67,12 @@ another program holds open stops it with the game as it was, so an update never 
 A line of a translation that the setup cannot use (a stray `{`, or placeholders that differ from English) is shown in
 English, and named with the reason in the setup log, `%TEMP%\CWAccess-Setup.log`.
 
+An update from GitHub is installed only when it is signed: each release has `SHA256SUMS.txt`, the checksums of the zip
+and the setup, and `SHA256SUMS.txt.sig`, a signature of that file made with the maintainer's private key. The setup
+checks the signature with the public key built into it, then checks the downloaded files against the checksums, before
+anything in the game folder is changed. A release without these files, or a file that does not match, is not installed;
+download the setup from the releases page instead. Setups before 0.3.9 do not check this.
+
 #### Command line
 
 `CWAccess-Setup.exe [--quiet] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
@@ -379,9 +385,15 @@ game's DLLs, which are not part of this repository).
 
 ```powershell
 .\tools\fetch-deps.ps1      # HarmonyX/MonoMod and the NVDA controller client into lib\
-.\tools\package.ps1         # builds, runs the tests, makes dist\ChainsawWarriorAccess-vX.Y.Z.zip and CWAccess-Setup-vX.Y.Z.exe
+.\tools\package.ps1         # builds, runs the tests, makes dist\ChainsawWarriorAccess-vX.Y.Z.zip, CWAccess-Setup-vX.Y.Z.exe and their signed checksums
 dotnet test tests\CWAccess.Tests
 ```
+
+Releases are signed. Once, on the computer that makes releases, run `.\tools\new-signing-key.ps1`: it writes the
+private key to `%APPDATA%\CWAccess\update-signing-key.xml` (back it up, never commit or share it) and the public key to
+`src\CWAccess.Installer\update-key.xml` (commit it; it is built into the setup). `package.ps1` refuses to run without
+both, then writes `dist\SHA256SUMS.txt` and `dist\SHA256SUMS.txt.sig`. Upload all four files in `dist` to the GitHub
+release, or the setup's updater refuses it. `-SigningKey path` or `CWACCESS_SIGNING_KEY` names a key kept elsewhere.
 
 `package.ps1` also checks that `Entry.Version` in `src\CWAccess\Entry.cs` is the `<Version>` of `Directory.Build.props`,
 and every program file of the release for signs of a file-infecting virus before you publish. It never copies anything
