@@ -292,5 +292,43 @@ namespace CWAccess.Tests
                 Assert.Equal(new[] { ini }, Directory.GetFiles(dir));
             });
         }
+
+        /// <summary>A file written for the first time (there was none) leaves nothing beside it either.</summary>
+        [Fact]
+        public void AFileWrittenForTheFirstTimeLeavesNothingBesideIt()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                Settings.Load(dir);
+                Assert.Contains("AnnounceDice = True" + Environment.NewLine, File.ReadAllText(ini, Encoding.UTF8));
+                Assert.Equal(new[] { ini }, Directory.GetFiles(dir));
+            });
+        }
+
+        /// <summary>
+        /// A CWAccess.ini made read-only (to keep the settings as they are) is not changed, as before, and no
+        /// CWAccess.ini.new is left beside it.
+        /// </summary>
+        [Fact]
+        public void AReadOnlyFileIsNotChangedAndNothingIsLeftBesideIt()
+        {
+            InTempDir(dir =>
+            {
+                string ini = Path.Combine(dir, "CWAccess.ini");
+                string before = LoadFile(dir, "AnnounceDice = False\n");
+                File.SetAttributes(ini, FileAttributes.ReadOnly);
+                try
+                {
+                    Settings.AnnounceDice.Value = true;
+                    Assert.Equal(before, File.ReadAllText(ini, Encoding.UTF8));
+                    Assert.Equal(new[] { ini }, Directory.GetFiles(dir));
+                }
+                finally
+                {
+                    File.SetAttributes(ini, FileAttributes.Normal);
+                }
+            });
+        }
     }
 }
