@@ -332,6 +332,107 @@ namespace CWAccess.Tests
         {
             Assert.Equal("no_such_key 5", Loc.Get("no_such_key", 5));
         }
+
+        /// <summary>
+        /// A Language setting typed into CWAccess.ini that cannot name a file (a colon, a folder, a character Windows
+        /// refuses) used to stop the mod at start. Now the mod speaks English, watches no file for it, and the log
+        /// says why.
+        /// </summary>
+        [Theory]
+        [InlineData("th:")]
+        [InlineData("C:th")]
+        [InlineData("..\\..\\th")]
+        [InlineData("../th")]
+        [InlineData("..")]
+        [InlineData("t\"h")]
+        [InlineData("<th>")]
+        [InlineData("t|h")]
+        [InlineData("th?")]
+        [InlineData("th*")]
+        [InlineData("t\th")]
+        [InlineData("th\u0001")]
+        public void ALanguageSettingThatCannotBeAFileNameFallsBackToEnglish(string setting)
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                File.Copy(TestPaths.Thai, Path.Combine(dir, "Languages", "th.txt"));
+                Log.Init(dir);
+                Loc.Init(dir, setting);
+                Assert.Equal("en", Loc.Code);
+                Assert.Equal("on", Loc.Get("state_on"));
+                Assert.Equal("en", Loc.Resolve(setting));
+                Assert.Contains(LogTests.ReadLines(Log.Path), l => l.Contains("[Warn] Language setting cannot be the name of a language file, English is used: "));
+            }
+            finally
+            {
+                Log.ResetForTests();
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// The warning ends with the setting once, as it was typed: quotes typed around it ("th") are not doubled by
+        /// quotes of the log's own, which a screen reader would read as two pairs. Control characters show as \uXXXX.
+        /// </summary>
+        [Theory]
+        [InlineData("\"th\"", "\"th\"")]
+        [InlineData("th:", "th:")]
+        [InlineData("..\\th", "..\\th")]
+        [InlineData("t\th", "t\\u0009h")]
+        public void TheWarningShowsTheSettingOnceAsTyped(string setting, string shown)
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Log.Init(dir);
+                Loc.Init(dir, setting);
+                string warning = LogTests.ReadLines(Log.Path).Single(l => l.Contains("[Warn] Language setting"));
+                Assert.EndsWith("[Warn] Language setting cannot be the name of a language file, English is used: " + shown, warning);
+                Assert.DoesNotContain("\"\"", warning);
+            }
+            finally
+            {
+                Log.ResetForTests();
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>Codes that are file names still work, spaces around them included.</summary>
+        [Theory]
+        [InlineData("th", true)]
+        [InlineData("pt-BR", true)]
+        [InlineData("zh_Hans", true)]
+        [InlineData("my language", true)]
+        [InlineData("", false)]
+        [InlineData(".", false)]
+        [InlineData("th/x", false)]
+        [InlineData("th\\x", false)]
+        public void OnlyCodesThatCanBeFileNamesAreUsed(string code, bool usable)
+        {
+            Assert.Equal(usable, Loc.IsFileCode(code));
+        }
+
+        [Fact]
+        public void SpacesAroundAUsableCodeAreIgnored()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                File.Copy(TestPaths.Thai, Path.Combine(dir, "Languages", "th.txt"));
+                Loc.Init(dir, "  th ");
+                Assert.Equal("th", Loc.Code);
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
     }
 
     /// <summary>How the game's texts are made ready for speech: colour codes and line breaks out, parts joined into sentences.</summary>
