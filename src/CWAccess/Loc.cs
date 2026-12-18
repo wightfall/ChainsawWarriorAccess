@@ -695,7 +695,9 @@ namespace CWAccess
             {
                 string code = setting.Trim();
                 if (IsFileCode(code)) return code;
-                Log.Warn("Language setting \"" + Printable(setting) + "\" cannot be the name of a language file: English is used.");
+                // The setting comes last, without quotes around it: quotes typed into it ("th") are shown, and read by
+                // a screen reader, once.
+                Log.Warn("Language setting cannot be the name of a language file, English is used: " + Printable(setting));
                 return "en";
             }
             // Without the mod's folder there are no files to choose from (and nothing to ask the computer).
