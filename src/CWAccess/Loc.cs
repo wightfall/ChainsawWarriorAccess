@@ -638,10 +638,11 @@ namespace CWAccess
                 yield return Path.Combine(Path.Combine(modDir, "Languages"), Code + ".txt");
                 yield return Path.Combine(Game.GameText.GameDir(modDir), Code + ".txt");
             }
-            else if (!string.Equals(setting, "en", StringComparison.OrdinalIgnoreCase) && !string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase))
+            else if (!string.Equals(setting, "en", StringComparison.OrdinalIgnoreCase) && !string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)
+                && IsFileCode(setting.Trim()))
             {
                 // A language chosen before its file existed: it is picked up as soon as the file appears.
-                yield return Path.Combine(Path.Combine(modDir, "Languages"), setting + ".txt");
+                yield return Path.Combine(Path.Combine(modDir, "Languages"), setting.Trim() + ".txt");
             }
         }
 
@@ -682,13 +683,53 @@ namespace CWAccess
             return true;
         }
 
-        /// <summary>"auto" becomes the system language when the mod has a file for it, else English.</summary>
+        /// <summary>
+        /// "auto" becomes the system language when the mod has a file for it, else English. A setting that cannot be
+        /// the name of a file in CWAccess\Languages (IsFileCode) is English too, so a mistyped CWAccess.ini never stops
+        /// the mod.
+        /// </summary>
         public static string Resolve(string setting)
         {
             if (string.IsNullOrEmpty(setting)) setting = "auto";
-            if (!string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)) return setting.Trim();
+            if (!string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase))
+            {
+                string code = setting.Trim();
+                if (IsFileCode(code)) return code;
+                Log.Warn("Language setting \"" + Printable(setting) + "\" cannot be the name of a language file: English is used.");
+                return "en";
+            }
             // Without the mod's folder there are no files to choose from (and nothing to ask the computer).
             return modDir == null ? "en" : FileFor(SystemLanguageName());
+        }
+
+        // The characters Windows does not allow in a file name, besides the control characters.
+        private const string NotInFileNames = "<>:\"/\\|?*";
+
+        /// <summary>
+        /// Whether a code from the Language setting can name a file in CWAccess\Languages: not empty, no folder in it
+        /// ("..\th", "../th", "." or ".."), and none of the characters Windows refuses in a file name (a colon, a
+        /// question mark, a tab...). Used before the code goes into a path.
+        /// </summary>
+        internal static bool IsFileCode(string code)
+        {
+            if (string.IsNullOrEmpty(code) || code == "." || code == "..") return false;
+            foreach (char c in code)
+            {
+                if (c < ' ' || c == '\u007f' || NotInFileNames.IndexOf(c) >= 0) return false;
+            }
+            return true;
+        }
+
+        /// <summary>A setting as the log can show it: control characters as \uXXXX, so the line stays one line.</summary>
+        private static string Printable(string s)
+        {
+            var b = new StringBuilder(s.Length);
+            foreach (char c in s)
+            {
+                if (c < ' ' || c == '\u007f') b.Append("\\u").Append(((int)c).ToString("x4"));
+                else b.Append(c);
+            }
+            return b.ToString();
         }
 
         /// <summary>
