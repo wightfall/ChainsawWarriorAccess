@@ -174,5 +174,104 @@ namespace CWAccess.Tests
             Log.Close();
             Assert.False(File.Exists(Path.Combine(dir, "missing", "folder", "CWAccess.log")));
         }
+
+        /// <summary>
+        /// An error thrown every frame (the mod's Update) is written only the first few times, not 60 times a second;
+        /// the log ends with how often it came back. Other lines go on being written in between.
+        /// </summary>
+        [Fact]
+        public void AnErrorThatComesBackEveryFrameIsWrittenOnlyAFewTimes()
+        {
+            Log.Init(dir);
+            for (int i = 0; i < 1000; i++)
+            {
+                Log.Error("Update: System.NullReferenceException at CWAccess.AccessController.Update ()");
+                if (i == 500) Log.Info("still running");
+            }
+            Log.Error("Update: another error");
+            Log.Close();
+
+            string[] all = ReadLines(Path.Combine(dir, "CWAccess.log")).Select(l => l.Substring(13)).ToArray();
+            Assert.Equal(Log.RepeatsWritten, all.Count(l => l == "[Error] Update: System.NullReferenceException at CWAccess.AccessController.Update ()"));
+            Assert.Single(all, l => l.StartsWith("[Error] The line above keeps coming back", StringComparison.Ordinal));
+            Assert.Contains("[Info] still running", all);
+            Assert.Contains("[Error] Update: another error", all);
+            Assert.Equal("[Error] Came back " + (1000 - Log.RepeatsWritten) + " more times, not written: Update: System.NullReferenceException at CWAccess.AccessController.Update ()", all.Last());
+            Assert.Equal(Log.RepeatsWritten + 4, all.Length);
+        }
+
+        /// <summary>Spoken lines and Info lines are never counted away: the same text said twice is in the log twice.</summary>
+        [Fact]
+        public void RepeatedSpeechAndInfoLinesAreAllWritten()
+        {
+            Log.Init(dir);
+            for (int i = 0; i < 10; i++)
+            {
+                Log.Speech("Top.");
+                Log.Info("same info");
+            }
+            Log.Close();
+            string[] all = ReadLines(Path.Combine(dir, "CWAccess.log"));
+            Assert.Equal(20, all.Length);
+        }
+
+        /// <summary>A new log counts afresh: an error repeated in the last session is written again in the next.</summary>
+        [Fact]
+        public void ANewLogCountsRepeatsAfresh()
+        {
+            Log.Init(dir);
+            for (int i = 0; i < 10; i++) Log.Warn("again");
+            Log.Close();
+            Assert.EndsWith("[Warn] Came back 7 more times, not written: again", ReadLines(Path.Combine(dir, "CWAccess.log")).Last());
+
+            Log.Init(dir);
+            Log.Warn("again");
+            Log.Close();
+            Assert.EndsWith("[Warn] again", ReadLines(Path.Combine(dir, "CWAccess.log")).Single());
+        }
+
+        /// <summary>A long error is counted under its full text, but the count names only its first line.</summary>
+        [Fact]
+        public void TheCountNamesOnlyTheFirstLineOfAnError()
+        {
+            Log.Init(dir);
+            for (int i = 0; i < 5; i++) Log.Error("Update: boom\n  at First ()\n  at Second ()");
+            Log.Close();
+            Assert.EndsWith("[Error] Came back 2 more times, not written: Update: boom", ReadLines(Path.Combine(dir, "CWAccess.log")).Last());
+        }
+
+        /// <summary>
+        /// Errors that differ every time (a number in the text) are not counted away, so the file has a limit: past it
+        /// one line says the log is full and nothing more is written.
+        /// </summary>
+        [Fact]
+        public void TheLogStopsGrowingAtItsLimit()
+        {
+            Log.MaxBytes = 4096;
+            Log.Init(dir);
+            for (int i = 0; i < 1000; i++) Log.Error("Update: error number " + i);
+            Log.Info("after the limit");
+            Log.Close();
+
+            string file = Path.Combine(dir, "CWAccess.log");
+            Assert.InRange(new FileInfo(file).Length, 3000, 4096 + 200);
+            string[] all = ReadLines(file);
+            Assert.All(all, l => Assert.Matches(LogLine, l));
+            Assert.Contains("[Warn] The log is full (4 KB): nothing more is written until the game is started again.", all.Last());
+            Assert.DoesNotContain(all, l => l.Contains("after the limit"));
+        }
+
+        /// <summary>The limit is per file: a new start writes again.</summary>
+        [Fact]
+        public void AFullLogIsEmptyAgainAtTheNextStart()
+        {
+            Log.MaxBytes = 1024;
+            Log.Init(dir);
+            for (int i = 0; i < 100; i++) Log.Info("line " + i);
+            Log.Close();
+            Log.Init(dir);
+            Log.Info("new session");
+            Assert.EndsWith("[Info] new session", ReadLines(Log.Path).Single());
+        }
     }
 }
