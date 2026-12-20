@@ -69,14 +69,30 @@ namespace CWAccess.Installer
             }
         }
 
+        /// <summary>The files this client has downloaded or is downloading, and its newest request, for StopDownloads.</summary>
+        private readonly List<string> files = new List<string>();
+        private WebClient request;
+
+        /// <summary>
+        /// For a setup closed during a download: gives the request up and deletes what was downloaded so far. The code
+        /// that waits for the download, and deletes its files at the end, does not run on once the window is gone.
+        /// </summary>
+        public void StopDownloads()
+        {
+            request?.CancelAsync();
+            foreach (string path in files) DeleteQuietly(path);
+        }
+
         /// <summary>Downloads a release file to a temporary file and returns its path.</summary>
         public async Task<string> DownloadAsync(ReleaseAsset asset, IProgress<int> progress)
         {
             string path = DownloadPath(asset);
+            files.Add(path);
             try
             {
                 using (WebClient wc = NewClient())
                 {
+                    request = wc;
                     wc.Headers[HttpRequestHeader.Accept] = "application/octet-stream";
                     if (progress != null) wc.DownloadProgressChanged += (s, e) => progress.Report(e.ProgressPercentage);
                     await WithStallTimeout(wc, wc.DownloadFileTaskAsync(new Uri(asset.Url), path), StallTimeout).ConfigureAwait(false);

@@ -650,6 +650,12 @@ namespace CWAccess.Installer
             base.OnFormClosing(e);
         }
 
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (stage == InstallStage.Downloading) github.StopDownloads();
+            base.OnFormClosed(e);
+        }
+
         // ------------------------------------------------------------------ buttons
 
         private async void OnInstall(object sender, EventArgs e)

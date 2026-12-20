@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using CWAccess.Installer;
 using Xunit;
@@ -294,6 +297,35 @@ namespace CWAccess.Tests
                 var idle = new FormClosingEventArgs(CloseReason.UserClosing, false);
                 Raise(w.Form, "OnFormClosing", idle);
                 Assert.False(idle.Cancel);
+            }
+        }
+
+        /// <summary>A window closed during a download deletes the half-written file: nothing after the download runs any more.</summary>
+        [Fact]
+        public void ClosingTheWindowDuringADownloadLeavesNoFileBehind()
+        {
+            // Takes the connection and never answers, so the download is still under way when the window closes.
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            try
+            {
+                using (var w = new Window())
+                {
+                    string name = "closed-" + Guid.NewGuid().ToString("N") + ".zip";
+                    var github = (GitHubClient)typeof(MainForm).GetField("github", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(w.Form);
+                    Task<string> download = github.DownloadAsync(new ReleaseAsset { Name = name, Url = "http://127.0.0.1:" + ((IPEndPoint)server.LocalEndpoint).Port + "/" + name }, null);
+                    Assert.Single(Directory.GetFiles(Path.GetTempPath(), "CWAccess-*-" + name));
+                    Assert.False(download.IsCompleted);
+
+                    FieldInfo stage = typeof(MainForm).GetField("stage", BindingFlags.Instance | BindingFlags.NonPublic);
+                    stage.SetValue(w.Form, Enum.Parse(stage.FieldType, "Downloading"));
+                    Raise(w.Form, "OnFormClosed", new FormClosedEventArgs(CloseReason.UserClosing));
+                    Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "CWAccess-*-" + name));
+                }
+            }
+            finally
+            {
+                server.Stop();
             }
         }
     }

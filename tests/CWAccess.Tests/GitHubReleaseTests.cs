@@ -123,7 +123,7 @@ namespace CWAccess.Tests
         }
 
         [Fact]
-        public void ARequestThatStopsAnsweringIsGivenUp()
+        public async Task ARequestThatStopsAnsweringIsGivenUp()
         {
             // A server that takes the connection and then never answers, as a stalled network does.
             var server = new TcpListener(IPAddress.Loopback, 0);
@@ -135,8 +135,8 @@ namespace CWAccess.Tests
                 {
                     Task<string> get = wc.DownloadStringTaskAsync("http://127.0.0.1:" + port + "/");
                     DateTime start = DateTime.UtcNow;
-                    var e = Assert.Throws<AggregateException>(() => GitHubClient.WithStallTimeout(wc, get, TimeSpan.FromMilliseconds(300)).Wait());
-                    Assert.Equal(WebExceptionStatus.Timeout, Assert.IsType<WebException>(e.InnerException).Status);
+                    WebException e = await Assert.ThrowsAsync<WebException>(() => GitHubClient.WithStallTimeout(wc, get, TimeSpan.FromMilliseconds(300)));
+                    Assert.Equal(WebExceptionStatus.Timeout, e.Status);
                     Assert.True(DateTime.UtcNow - start < TimeSpan.FromSeconds(10));
                 }
             }
@@ -148,7 +148,7 @@ namespace CWAccess.Tests
 
         /// <summary>A download that fails leaves no file behind in the temporary folder (its path never reaches the caller).</summary>
         [Fact]
-        public void ADownloadThatFailsLeavesNoFileBehind()
+        public async Task ADownloadThatFailsLeavesNoFileBehind()
         {
             // A port nothing listens on: the request fails after the file was opened.
             var free = new TcpListener(IPAddress.Loopback, 0);
@@ -157,12 +157,43 @@ namespace CWAccess.Tests
             free.Stop();
             string name = "failed-" + Guid.NewGuid().ToString("N") + ".zip";
             var asset = new ReleaseAsset { Name = name, Url = "http://127.0.0.1:" + port + "/" + name };
-            Assert.ThrowsAny<Exception>(() => new GitHubClient().DownloadAsync(asset, null).GetAwaiter().GetResult());
+            await Assert.ThrowsAnyAsync<Exception>(() => new GitHubClient().DownloadAsync(asset, null));
             Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "CWAccess-*-" + name));
         }
 
+        /// <summary>A download stopped half way (the setup is closed) leaves no file behind either.</summary>
         [Fact]
-        public void ARequestThatAnswersIsNotGivenUp()
+        public async Task ADownloadThatIsStoppedLeavesNoFileBehind()
+        {
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            try
+            {
+                int port = ((IPEndPoint)server.LocalEndpoint).Port;
+                string name = "stopped-" + Guid.NewGuid().ToString("N") + ".zip";
+                var github = new GitHubClient();
+                Task<string> download = github.DownloadAsync(new ReleaseAsset { Name = name, Url = "http://127.0.0.1:" + port + "/" + name }, null);
+                using (TcpClient c = await server.AcceptTcpClientAsync())
+                {
+                    // Far less than the size it names, and then nothing more: the download is under way.
+                    NetworkStream s = c.GetStream();
+                    await s.ReadAsync(new byte[4096], 0, 4096);
+                    byte[] half = Encoding.ASCII.GetBytes("HTTP/1.0 200 OK\r\nContent-Length: 1000000\r\n\r\nhalf a file");
+                    await s.WriteAsync(half, 0, half.Length);
+                    Assert.Single(Directory.GetFiles(Path.GetTempPath(), "CWAccess-*-" + name));
+                    github.StopDownloads();
+                    Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "CWAccess-*-" + name));
+                    await Assert.ThrowsAnyAsync<Exception>(() => download);
+                }
+            }
+            finally
+            {
+                server.Stop();
+            }
+        }
+
+        [Fact]
+        public async Task ARequestThatAnswersIsNotGivenUp()
         {
             var server = new TcpListener(IPAddress.Loopback, 0);
             server.Start();
@@ -183,10 +214,10 @@ namespace CWAccess.Tests
                 using (var wc = new WebClient())
                 {
                     Task<string> get = wc.DownloadStringTaskAsync("http://127.0.0.1:" + port + "/");
-                    GitHubClient.WithStallTimeout(wc, get, TimeSpan.FromSeconds(10)).Wait();
-                    Assert.Equal("ok", get.Result);
+                    await GitHubClient.WithStallTimeout(wc, get, TimeSpan.FromSeconds(10));
+                    Assert.Equal("ok", await get);
                 }
-                answer.Wait();
+                await answer;
             }
             finally
             {
