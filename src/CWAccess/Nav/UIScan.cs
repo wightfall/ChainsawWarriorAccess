@@ -35,12 +35,18 @@ namespace CWAccess.Nav
 
         private static readonly Options Default = new Options();
 
+        /// <summary>The items of a screen; none for a screen that is missing or hidden.</summary>
         public static List<NavItem> Scan(GameObject root, Options opt = null)
         {
-            opt = opt ?? Default;
-            var items = new List<NavItem>();
-            if (root == null || !root.activeInHierarchy) return items;
+            // Asked through UnityObj, with the reading in a method of its own (Seams.cs says why): so the tests can build
+            // a screen that adds items of its own, such as the Steam error screen.
+            return UnityObj.Shown(root) ? ScanShown(root, opt ?? Default) : new List<NavItem>();
+        }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static List<NavItem> ScanShown(GameObject root, Options opt)
+        {
+            var items = new List<NavItem>();
             var controlRoots = new HashSet<Transform>();
             var usedLabels = new HashSet<UILabel>();
             var descriptions = new Dictionary<string, UILabel>();
