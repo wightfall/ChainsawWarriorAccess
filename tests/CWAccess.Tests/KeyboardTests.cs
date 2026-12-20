@@ -48,6 +48,7 @@ namespace CWAccess.Tests
                     var item = NavItem.Button(name, () => name, () => Pressed.Add(name));
                     if (name == "Options") item.Details = () => "Sound and music";
                     if (name == "Volume") item.Adjust = d => Changes.Add(d);
+                    if (name == "Broken") item.Activate = () => throw new InvalidOperationException("the button is gone");
                     items.Add(item);
                 }
                 return items;
@@ -237,6 +238,20 @@ namespace CWAccess.Tests
             TakeSpeech();
             Key(KeyCode.Backspace);
             Assert.Empty(Spoken);
+        }
+
+        /// <summary>A press that fails is said and its reason logged, not lost in silence; the keys go on working.</summary>
+        [Fact]
+        public void APressThatFailsSaysSoInsteadOfStayingSilent()
+        {
+            Show("Broken", "Two");
+            Key(KeyCode.Return);
+            Assert.Equal(Loc.Get("key_failed"), LastSpoken);
+            Assert.Contains(Cue.Unavailable, Cues);
+            Assert.Equal(KeyCode.None, AccessController.CurrentKey);
+            TakeSpeech();
+            Key(KeyCode.DownArrow);
+            Assert.Equal("Two", Focused);
         }
 
         /// <summary>Escape and Backspace both go back where the screen has a way back.</summary>
