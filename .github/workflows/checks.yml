@@ -1,0 +1,27 @@
+# The checks that run without the game: the setup and the speech helper build, and the language files match the template.
+# The mod and the unit tests need the game's DLLs: tools\package.ps1 runs those on a PC with the game installed.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build the setup
+        run: dotnet build src\CWAccess.Installer\CWAccess.Installer.csproj -c Release
+      - name: Build the speech helper
+        run: dotnet build src\CWAccess.SpeechHost\CWAccess.SpeechHost.csproj -c Release
+      - name: Check the language files
+        shell: pwsh
+        run: .\tools\check-languages.ps1
