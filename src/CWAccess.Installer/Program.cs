@@ -41,7 +41,22 @@ namespace CWAccess.Installer
                 else if (a == "--start-game") o.StartGame = true;
                 else if (a == "--force") o.Force = true;
                 // A --game without its folder must not turn into "find the game": quiet mode would patch another copy.
-                else if (a == "--game") o.GameDir = i + 1 < args.Length ? args[++i].Trim('"') : string.Empty;
+                else if (a == "--game")
+                {
+                    string folder = i + 1 < args.Length ? args[++i].TrimStart('"') : string.Empty;
+                    // "D:\Games\CW\" typed like that: Windows takes the \" as a quote in the name and goes on to the next
+                    // one, so the options after the folder come along with it. No folder has a quote in its name: it ends
+                    // there, and the rest is read as the options it is.
+                    int quote = folder.IndexOf('"');
+                    if (quote >= 0)
+                    {
+                        var all = new List<string>(args);
+                        all.InsertRange(i + 1, folder.Substring(quote + 1).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries));
+                        args = all.ToArray();
+                        folder = folder.Substring(0, quote);
+                    }
+                    o.GameDir = folder;
+                }
                 else if (a == "--mod-language" && i + 1 < args.Length) o.ModLanguage = args[++i].Trim('"');
             }
             return o;

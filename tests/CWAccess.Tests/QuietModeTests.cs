@@ -229,6 +229,21 @@ namespace CWAccess.Tests
             Assert.Equal("\"\"", Options.Quote(null));
         }
 
+        /// <summary>
+        /// --game "D:\Games\CW\" typed like that: Windows takes the \" as a quote in the folder's name and hands over the
+        /// options after it in one piece with it. The folder ends at the quote, and those options still count.
+        /// </summary>
+        [Fact]
+        public void AFolderTypedWithABackslashBeforeItsQuoteKeepsTheOptionsAfterIt()
+        {
+            Options o = Options.Parse(new[] { "--force", "--game", "D:\\My Games\\CW\" --quiet --mod-language th", "--start-game" });
+            Assert.Equal(@"D:\My Games\CW", o.GameDir);
+            Assert.Equal("th", o.ModLanguage);
+            Assert.True(o.Force && o.Quiet && o.StartGame);
+            Assert.Equal(@"D:\Games\CW", Options.Parse(new[] { "--game", "D:\\Games\\CW\" " }).GameDir);
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir + "\""));
+        }
+
         /// <summary>--mod-language takes a language code only: anything else could write other settings into CWAccess.ini.</summary>
         [Theory]
         [InlineData("th\nCommandFile = true")]
