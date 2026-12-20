@@ -52,7 +52,8 @@ Run `CWAccess\CWAccess-Setup.exe` and press **Uninstall** (it asks first, then w
 `CWAccess-Setup.exe --uninstall` opens the setup ready to uninstall and asks the same questions;
 `CWAccess-Setup.exe --quiet --uninstall` uninstalls without a window and keeps your settings (`CWAccess.ini` and
 `strings.txt`). A file that is in use, such as the setup itself when it runs from the `CWAccess` folder, is left in
-place and named in the Events; delete it afterwards.
+place and named in the Events; delete it afterwards. Copies of your saves made with the `backupsaves` command are never
+deleted, also when you do not keep your settings: they stay in `CWAccess\saves-backup`.
 
 ### How the setup works
 

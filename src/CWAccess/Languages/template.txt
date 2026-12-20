@@ -601,6 +601,7 @@ err_in_use = {0} is in use by another program. Close Chainsaw Warrior and any pr
 err_no_backup = The backup of Assembly-CSharp.dll is missing. Use Steam's Verify integrity of game files instead.
 ev_restored = Restored the game's original Assembly-CSharp.dll.
 ev_left_behind = {0} is in use and was left in place; delete it later.
+ev_saves_kept = The copies of your saves were kept, in {0}.
 ev_uninstalled = The mod was removed from the game.
 upd_title = Update available
 upd_title_install = Install Chainsaw Warrior Access

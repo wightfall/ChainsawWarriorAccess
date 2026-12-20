@@ -87,6 +87,29 @@ namespace CWAccess.Tests
             Assert.Equal("The mod was removed from the game.", log.Last());
         }
 
+        /// <summary>The copies of the saves that backupsaves made are the player's: they outlive the mod, with its settings or without.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UninstallNeverDeletesTheCopiesOfThePlayersSaves(bool keepSettings)
+        {
+            Assert.Equal(DebugCommands.SaveBackupFolder, ModInstaller.SaveBackupFolder);
+            inst.Install(TempGame.Package(true, ("CWAccess/Languages/th.txt", "x")), null);
+            string ini = Path.Combine(inst.ModDir, "CWAccess.ini");
+            string backup = Path.Combine(inst.ModDir, ModInstaller.SaveBackupFolder, "20261220-170000");
+            string save = Path.Combine(backup, "save1.dat"), complete = Path.Combine(backup, "complete.txt");
+            File.WriteAllText(ini, "AnnounceDice = False\n");
+            Directory.CreateDirectory(backup);
+            File.WriteAllText(save, "the player's game");
+            File.WriteAllText(complete, "save2.dat\n");
+            inst.Uninstall(keepSettings, log.Add);
+            string[] kept = keepSettings ? new[] { ini, complete, save } : new[] { complete, save };
+            Assert.Equal(kept.OrderBy(f => f, StringComparer.Ordinal), Directory.GetFiles(inst.ModDir, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal));
+            Assert.Equal("the player's game", File.ReadAllText(save));
+            Assert.Contains("The copies of your saves were kept, in " + Path.Combine(ModInstaller.ModFolder, ModInstaller.SaveBackupFolder) + ".", log);
+            Assert.Equal("The mod was removed from the game.", log.Last());
+        }
+
         /// <summary>Uninstalling with the setup that runs from the mod folder: it cannot delete itself, and says so.</summary>
         [Fact]
         public void TheRunningSetupIsLeftBehindAndNamed()

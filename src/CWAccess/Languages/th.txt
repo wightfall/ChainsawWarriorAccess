@@ -599,6 +599,7 @@ ev_patched = เพิ่มตัวโหลดของม็อดลงใ�
 err_no_backup = ไม่พบไฟล์สำรองของ Assembly-CSharp.dll ให้ใช้คำสั่ง Verify integrity of game files ของ Steam แทน
 ev_restored = คืนไฟล์ Assembly-CSharp.dll ต้นฉบับของเกมแล้ว
 ev_left_behind = ไฟล์ {0} กำลังถูกใช้งานอยู่ จึงยังไม่ได้ลบ ลบไฟล์นี้ภายหลังได้
+ev_saves_kept = สำเนาเกมที่คุณบันทึกไว้ยังเก็บอยู่ใน {0}
 ev_nothing_to_uninstall = ไม่มีอะไรให้ถอนการติดตั้ง เพราะไม่ได้ติดตั้งม็อดไว้ในโฟลเดอร์เกมนี้
 ev_uninstalled = ลบม็อดออกจากเกมแล้ว
 upd_title = มีอัปเดตใหม่

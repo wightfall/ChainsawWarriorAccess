@@ -56,6 +56,12 @@ namespace CWAccess.Installer
         /// <summary>Files of the player that an update must not replace.</summary>
         private static readonly HashSet<string> Keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CWAccess.ini", "strings.txt" };
 
+        /// <summary>
+        /// The folder in the mod's folder where its backupsaves command puts copies of the player's saves. They are the
+        /// player's own, and may be the only copies: uninstalling never deletes them, also when the settings go.
+        /// </summary>
+        public const string SaveBackupFolder = "saves-backup";
+
         private static readonly Regex Placeholder = new Regex(@"\{\d+\}");
 
         public ModInstaller(string gameDir)
@@ -349,8 +355,8 @@ namespace CWAccess.Installer
         }
 
         /// <summary>
-        /// Puts the game's original file back and removes the mod (its settings too when keepSettings is false). A file
-        /// that cannot be deleted (in use, or this very program) is left behind and named.
+        /// Puts the game's original file back and removes the mod (its settings too when keepSettings is false). Copies of
+        /// the player's saves stay. A file that cannot be deleted (in use, or this very program) is left behind and named.
         /// </summary>
         public void Uninstall(bool keepSettings, Action<string> report)
         {
@@ -365,12 +371,19 @@ namespace CWAccess.Installer
             string boot = Path.Combine(ManagedDir, BootDll);
             if (File.Exists(boot)) File.Delete(boot);
             var left = new List<string>();
+            string saves = Path.Combine(ModDir, SaveBackupFolder);
+            bool savesKept = false;
             if (Directory.Exists(ModDir))
             {
                 string running = RunningProgram;
                 foreach (string f in Directory.GetFiles(ModDir, "*", SearchOption.AllDirectories))
                 {
                     if (keepSettings && Keep.Contains(Path.GetFileName(f))) continue;
+                    if (f.StartsWith(saves + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        savesKept = true;
+                        continue;
+                    }
                     if (string.Equals(f, running, StringComparison.OrdinalIgnoreCase))
                     {
                         // This program: Windows deletes no running program.
@@ -400,6 +413,7 @@ namespace CWAccess.Installer
                 }
             }
             foreach (string f in left) Tell(report, () => SetupText.F("ev_left_behind", "{0} is in use and was left in place; delete it later.", Shown(f)));
+            if (savesKept) Tell(report, () => SetupText.F("ev_saves_kept", "The copies of your saves were kept, in {0}.", Shown(saves)));
             Tell(report, () => SetupText.T("ev_uninstalled", "The mod was removed from the game."));
         }
 
