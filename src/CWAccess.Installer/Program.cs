@@ -183,13 +183,25 @@ namespace CWAccess.Installer
                         // As the window asks before it puts an older version over a newer one, quiet mode does not do it
                         // unasked: an old setup run by a script would otherwise take a newer mod back.
                         Version installed = inst.InstalledVersion, own = host.OwnVersion();
-                        if (!o.Force && Versions.IsNewer(installed, own))
+                        if (o.Force || !Versions.IsNewer(installed, own))
                         {
-                            say("Chainsaw Warrior Access " + Versions.Show(installed) + " is installed, which is newer than this setup's " + Versions.Show(own) + ". Nothing was changed; --force installs " + Versions.Show(own) + " anyway.");
-                            return ExitCode.NewerInstalled;
+                            inst.Install(package, say);
+                            inst.InstallUpdaterCopy(host.SetupPath);
                         }
-                        inst.Install(package, say);
-                        inst.InstallUpdaterCopy(host.SetupPath);
+                        else
+                        {
+                            string newer = "Chainsaw Warrior Access " + Versions.Show(installed) + " is installed, which is newer than this setup's " + Versions.Show(own) + ". ";
+                            LoaderState loader = inst.CheckLoader();
+                            if (loader != LoaderState.Gone && loader != LoaderState.BootMissing)
+                            {
+                                say(newer + "Nothing was changed; --force installs " + Versions.Show(own) + " anyway.");
+                                return ExitCode.NewerInstalled;
+                            }
+                            // A Steam update took the loader away, and the game starts no mod at all: the newer mod stays as
+                            // it is, and only its loader is put back.
+                            say(newer + "It is kept, and only its loader is set up again.");
+                            inst.SetUpLoader(say);
+                        }
                     }
                     else if (Directory.Exists(inst.ModDir))
                     {

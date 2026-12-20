@@ -208,6 +208,53 @@ namespace CWAccess.Tests
             Assert.Equal(ExitCode.Done, Run(forced, "--quiet", "--force", "--game", game.Dir));
         }
 
+        /// <summary>
+        /// After a Steam update took the loader away, an older setup still repairs the game: the newer mod's files stay as
+        /// they are, and only its loader is put back (README, "After a Steam update").
+        /// </summary>
+        [Theory]
+        [InlineData(LoaderState.Gone)]
+        [InlineData(LoaderState.BootMissing)]
+        public void AnOlderSetupPutsTheLoaderOfANewerModBack(LoaderState broken)
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+            ModInstaller inst = Installer;
+            string notes = Path.Combine(inst.ModDir, "CWAccess-README.md");
+            File.WriteAllText(notes, "the newer version's");
+            if (broken == LoaderState.Gone) File.WriteAllBytes(inst.AssemblyPath, game.Original);
+            else File.Delete(Path.Combine(inst.ManagedDir, ModInstaller.BootDll));
+            Assert.Equal(broken, inst.CheckLoader());
+
+            QuietHost older = Host(TempGame.Package());
+            older.OwnVersion = () => new Version(0, 0, 1, 0);
+            Assert.Equal(ExitCode.Done, Run(older, "--quiet", "--game", game.Dir));
+            Assert.Equal(LoaderState.Ready, inst.CheckLoader());
+            Assert.Equal("the newer version's", File.ReadAllText(notes));
+            Assert.DoesNotContain(printed, l => l.Contains("Nothing was changed"));
+        }
+
+        /// <summary>
+        /// "D:" (and "D:\" typed with one backslash before its quote, which arrives as D:) is the drive, not the folder
+        /// Windows remembers for it: that one could be a copy of the game nobody named.
+        /// </summary>
+        [Fact]
+        public void ADriveAloneIsNotTheFolderInUseOnIt()
+        {
+            string before = Environment.CurrentDirectory, drive = game.Dir.Substring(0, 2);
+            Environment.CurrentDirectory = game.Dir;
+            try
+            {
+                Assert.Equal(game.Dir, Path.GetFullPath(drive));
+                Assert.Null(ModInstaller.ResolveGameFolder(drive, null));
+                Assert.Equal(ExitCode.NoGame, Run(Host(TempGame.Package()), "--quiet", "--game", drive + "\""));
+            }
+            finally
+            {
+                Environment.CurrentDirectory = before;
+            }
+            Assert.False(Installer.HasModFiles);
+        }
+
         /// <summary>A game folder given with a backslash at its end is the same folder, and is shown without it.</summary>
         [Fact]
         public void AGameFolderEndingInABackslashIsTheSameFolder()

@@ -515,6 +515,8 @@ namespace CWAccess.Installer
             {
                 try
                 {
+                    // "D:" means the drive: Windows would take it for the folder in use there, which could be another copy.
+                    if (given.Length == 2 && given[1] == Path.VolumeSeparatorChar) given += Path.DirectorySeparatorChar;
                     string full = Path.GetFullPath(given);
                     // "D:\Games\CW\" is the same folder as "D:\Games\CW", and is shown and passed on that way.
                     string root = Path.GetPathRoot(full) ?? string.Empty;

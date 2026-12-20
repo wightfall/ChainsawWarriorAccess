@@ -43,7 +43,8 @@ first line) before the **Yes** and **No** buttons.
 Steam puts back the game's own `Assembly-CSharp.dll`, and with it goes the one line that starts the mod, so nothing in
 the game can tell you. Run the setup again. It says "The game no longer starts the mod" and asks whether to set the mod
 up again; Yes adds the line back with the mod's files that are already there (your settings are kept, nothing is
-downloaded). `CWAccess-Setup.exe --quiet` does the same without asking (it also reinstalls the setup's own version).
+downloaded). `CWAccess-Setup.exe --quiet` does the same without asking (it also reinstalls the setup's own version,
+unless a newer one is installed).
 
 ### Uninstalling
 
@@ -103,7 +104,7 @@ exit code: `start /wait CWAccess-Setup.exe --quiet` then `echo %ERRORLEVEL%` in 
 | 3 | The game is running: close it first. |
 | 4 | Nothing to install: the setup has no package built in, and the mod's files are not in the game folder. |
 | 5 | Windows did not allow writing to the game folder: run the setup as administrator. |
-| 6 | A newer version of the mod is installed than the one in the setup: nothing was changed. `--force` installs the setup's version anyway. |
+| 6 | A newer version of the mod is installed than the one in the setup: nothing was changed. `--force` installs the setup's version anyway. (When a Steam update removed the loader, the newer version's loader is put back instead, with exit code 0.) |
 
 ## Keys
 
