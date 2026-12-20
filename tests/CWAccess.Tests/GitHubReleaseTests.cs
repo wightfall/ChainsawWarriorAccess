@@ -146,6 +146,21 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>A download that fails leaves no file behind in the temporary folder (its path never reaches the caller).</summary>
+        [Fact]
+        public void ADownloadThatFailsLeavesNoFileBehind()
+        {
+            // A port nothing listens on: the request fails after the file was opened.
+            var free = new TcpListener(IPAddress.Loopback, 0);
+            free.Start();
+            int port = ((IPEndPoint)free.LocalEndpoint).Port;
+            free.Stop();
+            string name = "failed-" + Guid.NewGuid().ToString("N") + ".zip";
+            var asset = new ReleaseAsset { Name = name, Url = "http://127.0.0.1:" + port + "/" + name };
+            Assert.ThrowsAny<Exception>(() => new GitHubClient().DownloadAsync(asset, null).GetAwaiter().GetResult());
+            Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "CWAccess-*-" + name));
+        }
+
         [Fact]
         public void ARequestThatAnswersIsNotGivenUp()
         {

@@ -73,13 +73,43 @@ namespace CWAccess.Installer
         public async Task<string> DownloadAsync(ReleaseAsset asset, IProgress<int> progress)
         {
             string path = DownloadPath(asset);
-            using (WebClient wc = NewClient())
+            try
             {
-                wc.Headers[HttpRequestHeader.Accept] = "application/octet-stream";
-                if (progress != null) wc.DownloadProgressChanged += (s, e) => progress.Report(e.ProgressPercentage);
-                await WithStallTimeout(wc, wc.DownloadFileTaskAsync(new Uri(asset.Url), path), StallTimeout).ConfigureAwait(false);
+                using (WebClient wc = NewClient())
+                {
+                    wc.Headers[HttpRequestHeader.Accept] = "application/octet-stream";
+                    if (progress != null) wc.DownloadProgressChanged += (s, e) => progress.Report(e.ProgressPercentage);
+                    await WithStallTimeout(wc, wc.DownloadFileTaskAsync(new Uri(asset.Url), path), StallTimeout).ConfigureAwait(false);
+                }
+            }
+            catch (Exception)
+            {
+                // The caller never gets the path of a download that failed or was given up: the half-written file is
+                // removed here, or it would stay in the temporary folder.
+                DeleteQuietly(path);
+                throw;
             }
             return path;
+        }
+
+        /// <summary>
+        /// Deletes a file that may not be there. A request given up may hold it for a moment while it ends: tried a few
+        /// times, then left, as other temporary files are.
+        /// </summary>
+        private static void DeleteQuietly(string path)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    return;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+            }
         }
 
         /// <summary>Downloads a small release file (the checksums or their signature) into memory.</summary>
