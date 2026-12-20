@@ -43,7 +43,8 @@ first line) before the **Yes** and **No** buttons.
 Steam puts back the game's own `Assembly-CSharp.dll`, and with it goes the one line that starts the mod, so nothing in
 the game can tell you. Run the setup again. It says "The game no longer starts the mod" and asks whether to set the mod
 up again; Yes adds the line back with the mod's files that are already there (your settings are kept, nothing is
-downloaded). `CWAccess-Setup.exe --quiet` does the same without asking (it also reinstalls the setup's own version).
+downloaded). `CWAccess-Setup.exe --quiet` does the same without asking (it also reinstalls the setup's own version,
+unless a newer one is installed).
 
 ### Uninstalling
 
@@ -51,7 +52,8 @@ Run `CWAccess\CWAccess-Setup.exe` and press **Uninstall** (it asks first, then w
 `CWAccess-Setup.exe --uninstall` opens the setup ready to uninstall and asks the same questions;
 `CWAccess-Setup.exe --quiet --uninstall` uninstalls without a window and keeps your settings (`CWAccess.ini` and
 `strings.txt`). A file that is in use, such as the setup itself when it runs from the `CWAccess` folder, is left in
-place and named in the Events; delete it afterwards.
+place and named in the Events; delete it afterwards. Copies of your saves made with the `backupsaves` command are never
+deleted, also when you do not keep your settings: they stay in `CWAccess\saves-backup`.
 
 ### How the setup works
 
@@ -75,14 +77,15 @@ download the setup from the releases page instead. Setups before 0.3.9 do not ch
 
 #### Command line
 
-`CWAccess-Setup.exe [--quiet] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
+`CWAccess-Setup.exe [--quiet] [--force] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
 
 | Option | Also written | What it does |
 |--------|--------------|--------------|
 | `--install` | `/install`, `-install` | Installs or updates at once, without asking first. |
 | `--uninstall` | `/uninstall`, `-uninstall` | Opens the setup ready to uninstall and asks first; with `--quiet`, uninstalls without asking and keeps your settings. |
 | `--quiet` | `/quiet`, `-quiet`, `--s`, `/s`, `-s` | No window: installs or updates from the files built into the setup (a setup built without them, such as a developer build, only sets up the loader for the mod files already in the game folder), or uninstalls with `--uninstall`. |
-| `--game "folder"` | `/game`, `-game` | The game folder, the one with `CWSteamPC.exe`. Without it the setup looks in its own folder, the folder above it, then Steam's libraries. A folder that is not the game's is never swapped for another copy: the window says so, quiet mode stops with exit code 2. |
+| `--force` | `/force`, `-force` | With `--quiet`: installs the setup's version even when a newer version of the mod is installed (without it quiet mode stops with exit code 6, as the window asks first). |
+| `--game "folder"` | `/game`, `-game` | The game folder, the one with `CWSteamPC.exe`. Without it the setup looks in its own folder, the folder above it, then Steam's libraries (Steam itself is found wherever it is installed, through the folder it gives in Windows' registry). A folder that is not the game's is never swapped for another copy: the window says so, quiet mode stops with exit code 2. |
 | `--mod-language code` | `/mod-language`, `-mod-language` | The mod's language in the game (`th`, `en`, `auto`), written to `CWAccess.ini`; the window also uses it for itself and ticks "Use this language for the mod in the game". |
 | `--start-game` | `/start-game`, `-start-game` | When the setup finishes, starts the game through Steam and presses Play in its settings window (the window ticks "Start Chainsaw Warrior when setup finishes"). |
 
@@ -102,6 +105,7 @@ exit code: `start /wait CWAccess-Setup.exe --quiet` then `echo %ERRORLEVEL%` in 
 | 3 | The game is running: close it first. |
 | 4 | Nothing to install: the setup has no package built in, and the mod's files are not in the game folder. |
 | 5 | Windows did not allow writing to the game folder: run the setup as administrator. |
+| 6 | A newer version of the mod is installed than the one in the setup: nothing was changed. `--force` installs the setup's version anyway. (When a Steam update removed the loader, the newer version's loader is put back instead, with exit code 0.) |
 
 ## Keys
 
@@ -399,6 +403,13 @@ private key to `%APPDATA%\CWAccess\update-signing-key.xml` (back it up, never co
 `src\CWAccess.Installer\update-key.xml` (commit it; it is built into the setup). `package.ps1` refuses to run without
 both, then writes `dist\SHA256SUMS.txt` and `dist\SHA256SUMS.txt.sig`. Upload all four files in `dist` to the GitHub
 release, or the setup's updater refuses it. `-SigningKey path` or `CWACCESS_SIGNING_KEY` names a key kept elsewhere.
+
+`tools\fetch-deps.ps1` checks the third-party files in `lib\` on every run, also those already there: each Harmony file
+against its SHA-256, and the NVDA client's signature by NV Access. A file that fails is never put into, or shipped
+from, `lib\`; delete the folder and run the script again.
+
+`.\tools\check-languages.ps1` checks the language files against `Languages\template.txt` without the game (no unknown
+key, the same `{0}` placeholders as English), so it can also run where the game is not installed, such as on GitHub.
 
 `package.ps1` also checks that `Entry.Version` in `src\CWAccess\Entry.cs` is the `<Version>` of `Directory.Build.props`,
 and every program file of the release for signs of a file-infecting virus before you publish. It never copies anything

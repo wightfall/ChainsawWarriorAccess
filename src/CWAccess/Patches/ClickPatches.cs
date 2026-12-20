@@ -33,7 +33,10 @@ namespace CWAccess.Patches
             return false;
         }
 
-        /// <summary>Clicks a button exactly as a mouse click would.</summary>
+        /// <summary>
+        /// Clicks a button exactly as a mouse click would; false when the button is gone. Throws when the game's own code
+        /// for the button failed: every click comes from a key press, and AccessController then says it did not work.
+        /// </summary>
         public static bool Click(GameObject button)
         {
             if (!UnityObj.Alive(button)) return false;
@@ -45,8 +48,12 @@ namespace CWAccess.Patches
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool ClickNative(GameObject button)
         {
-            Collider col = button.collider;
-            Forced = col;
+            // Asked first: the click may destroy the button.
+            string name = button.name;
+            var errors = new ClickErrors();
+            Forced = button.collider;
+            // Nothing else in the game or the mod uses this callback.
+            Application.RegisterLogCallback(errors.OnLog);
             try
             {
                 // Same sequence as a real mouse click; button messages and sounds may listen to any of them.
@@ -54,15 +61,12 @@ namespace CWAccess.Patches
                 button.SendMessage("OnPress", false, SendMessageOptions.DontRequireReceiver);
                 button.SendMessage("OnClick", SendMessageOptions.DontRequireReceiver);
             }
-            catch (Exception e)
-            {
-                Log.Error("Click on " + button.name + " failed: " + e);
-                return false;
-            }
             finally
             {
+                Application.RegisterLogCallback(null);
                 Forced = null;
             }
+            errors.ThrowIfAny(name);
             return true;
         }
 
@@ -78,6 +82,26 @@ namespace CWAccess.Patches
             {
                 Forced = null;
             }
+        }
+    }
+
+    /// <summary>
+    /// Notices an error in the game's own code for a button while it is clicked. The error does not come out of
+    /// SendMessage: Unity writes it to its own log (output_log.txt) and goes on, as if the press had worked.
+    /// </summary>
+    internal sealed class ClickErrors
+    {
+        private string first;
+
+        /// <summary>Unity's log callback (Application.RegisterLogCallback), called for every line of its log.</summary>
+        public void OnLog(string message, string stackTrace, LogType type)
+        {
+            if (type == LogType.Exception && first == null) first = message + "\n" + stackTrace;
+        }
+
+        public void ThrowIfAny(string button)
+        {
+            if (first != null) throw new InvalidOperationException("the game's own code for " + button + " failed: " + first);
         }
     }
 }

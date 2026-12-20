@@ -56,6 +56,12 @@ namespace CWAccess.Installer
         /// <summary>Files of the player that an update must not replace.</summary>
         private static readonly HashSet<string> Keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CWAccess.ini", "strings.txt" };
 
+        /// <summary>
+        /// The folder in the mod's folder where its backupsaves command puts copies of the player's saves. They are the
+        /// player's own, and may be the only copies: uninstalling never deletes them, also when the settings go.
+        /// </summary>
+        public const string SaveBackupFolder = "saves-backup";
+
         private static readonly Regex Placeholder = new Regex(@"\{\d+\}");
 
         public ModInstaller(string gameDir)
@@ -349,8 +355,8 @@ namespace CWAccess.Installer
         }
 
         /// <summary>
-        /// Puts the game's original file back and removes the mod (its settings too when keepSettings is false). A file
-        /// that cannot be deleted (in use, or this very program) is left behind and named.
+        /// Puts the game's original file back and removes the mod (its settings too when keepSettings is false). Copies of
+        /// the player's saves stay. A file that cannot be deleted (in use, or this very program) is left behind and named.
         /// </summary>
         public void Uninstall(bool keepSettings, Action<string> report)
         {
@@ -365,12 +371,19 @@ namespace CWAccess.Installer
             string boot = Path.Combine(ManagedDir, BootDll);
             if (File.Exists(boot)) File.Delete(boot);
             var left = new List<string>();
+            string saves = Path.Combine(ModDir, SaveBackupFolder);
+            bool savesKept = false;
             if (Directory.Exists(ModDir))
             {
                 string running = RunningProgram;
                 foreach (string f in Directory.GetFiles(ModDir, "*", SearchOption.AllDirectories))
                 {
                     if (keepSettings && Keep.Contains(Path.GetFileName(f))) continue;
+                    if (f.StartsWith(saves + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        savesKept = true;
+                        continue;
+                    }
                     if (string.Equals(f, running, StringComparison.OrdinalIgnoreCase))
                     {
                         // This program: Windows deletes no running program.
@@ -400,6 +413,7 @@ namespace CWAccess.Installer
                 }
             }
             foreach (string f in left) Tell(report, () => SetupText.F("ev_left_behind", "{0} is in use and was left in place; delete it later.", Shown(f)));
+            if (savesKept) Tell(report, () => SetupText.F("ev_saves_kept", "The copies of your saves were kept, in {0}.", Shown(saves)));
             Tell(report, () => SetupText.T("ev_uninstalled", "The mod was removed from the game."));
         }
 
@@ -515,7 +529,12 @@ namespace CWAccess.Installer
             {
                 try
                 {
+                    // "D:" means the drive: Windows would take it for the folder in use there, which could be another copy.
+                    if (given.Length == 2 && given[1] == Path.VolumeSeparatorChar) given += Path.DirectorySeparatorChar;
                     string full = Path.GetFullPath(given);
+                    // "D:\Games\CW\" is the same folder as "D:\Games\CW", and is shown and passed on that way.
+                    string root = Path.GetPathRoot(full) ?? string.Empty;
+                    if (full.Length > root.Length) full = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                     return IsGameFolder(full) ? full : null;
                 }
                 catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException || e is SecurityException)
@@ -542,18 +561,72 @@ namespace CWAccess.Installer
 
         public static IEnumerable<string> SteamLibraries()
         {
-            var roots = new List<string>
-            {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"),
-            };
+            var roots = SteamRoots(RegistrySteamPaths(), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
             var result = new List<string>(roots);
             foreach (string root in roots)
             {
-                string vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
-                if (File.Exists(vdf)) result.AddRange(LibraryPaths(File.ReadAllText(vdf)));
+                try
+                {
+                    string vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
+                    if (File.Exists(vdf)) result.AddRange(LibraryPaths(File.ReadAllText(vdf)));
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException || e is SecurityException)
+                {
+                    // A Steam folder that cannot be read: the others are still looked at.
+                }
             }
             return result.Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The folders Steam may be installed in: where Windows' registry says Steam is (Steam on another drive, such as
+        /// D:\Steam), then the usual Program Files folders. Steam writes its path with "/" and in lower case
+        /// ("d:/steam"); empty or unusable values are left out, and each folder comes once.
+        /// </summary>
+        public static List<string> SteamRoots(IEnumerable<string> registryPaths, string programFilesX86, string programFiles)
+        {
+            var result = new List<string>();
+            var candidates = new List<string>();
+            if (registryPaths != null) candidates.AddRange(registryPaths);
+            if (!string.IsNullOrEmpty(programFilesX86)) candidates.Add(Path.Combine(programFilesX86, "Steam"));
+            if (!string.IsNullOrEmpty(programFiles)) candidates.Add(Path.Combine(programFiles, "Steam"));
+            foreach (string c in candidates)
+            {
+                if (string.IsNullOrWhiteSpace(c)) continue;
+                string path = c.Trim().Trim('"').Replace('/', Path.DirectorySeparatorChar);
+                if (path.Length > 3) path = path.TrimEnd(Path.DirectorySeparatorChar);
+                if (path.Length == 0 || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) continue;
+                int same = result.FindIndex(r => string.Equals(r, path, StringComparison.OrdinalIgnoreCase));
+                if (same < 0) result.Add(path);
+                // The same folder again: shown as InstallPath or Windows writes it, not in Steam's lower case.
+                else if (result[same] == result[same].ToLowerInvariant()) result[same] = path;
+            }
+            return result;
+        }
+
+        /// <summary>Steam's folder as the registry gives it: the user's SteamPath, then the machine's InstallPath (32 and 64-bit views).</summary>
+        private static IEnumerable<string> RegistrySteamPaths()
+        {
+            var paths = new List<string>();
+            AddRegistryValue(paths, Microsoft.Win32.Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath");
+            AddRegistryValue(paths, Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
+            AddRegistryValue(paths, Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Valve\Steam", "InstallPath");
+            return paths;
+        }
+
+        private static void AddRegistryValue(List<string> paths, Microsoft.Win32.RegistryKey hive, string key, string name)
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey k = hive.OpenSubKey(key))
+                {
+                    if (k?.GetValue(name) is string value && value.Length > 0) paths.Add(value);
+                }
+            }
+            catch (Exception e) when (e is SecurityException || e is UnauthorizedAccessException || e is IOException)
+            {
+                // Not allowed to read it: the usual folders are still looked at.
+            }
         }
 
         /// <summary>The "path" entries of Steam's libraryfolders.vdf.</summary>

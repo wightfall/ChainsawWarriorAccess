@@ -44,6 +44,7 @@ namespace CWAccess
             ["no_back"] = "No way back from here.",
             ["no_item_letter"] = "Nothing starting with {0}.",
             ["wait_fade"] = "One moment, the screen is changing.",
+            ["key_failed"] = "That did not work. CWAccess.log in the CWAccess folder says why.",
 
             // Screens
             ["screen_GTNSplash"] = "Splash screen. Press any key to continue.",

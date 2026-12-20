@@ -114,6 +114,20 @@ namespace CWAccess.Tests
         }
 
         /// <summary>
+        /// The tag of a release is not signed, the names in its checksums are: a release whose signed files carry another
+        /// version than its tag (old files put up again as a newer version) is refused, so it is not installed as an update.
+        /// </summary>
+        [Fact]
+        public void AReleaseFileOfAnotherVersionThanItsTagIsRefused()
+        {
+            UpdateSignature.CheckVersion("ChainsawWarriorAccess-v0.3.10.zip", Versions.Parse("v0.3.10"));
+            UpdateSignature.CheckVersion("CWAccess-Setup-v0.3.10.exe", new Version(0, 3, 10, 0));
+            Assert.Throws<UpdateVerificationException>(() => UpdateSignature.CheckVersion("ChainsawWarriorAccess-v0.3.9.zip", Versions.Parse("v9.9.9")));
+            Assert.Throws<UpdateVerificationException>(() => UpdateSignature.CheckVersion("ChainsawWarriorAccess.zip", Versions.Parse("v0.3.10")));
+            Assert.Throws<UpdateVerificationException>(() => UpdateSignature.CheckVersion("ChainsawWarriorAccess-v0.3.10.zip", null));
+        }
+
+        /// <summary>
         /// The setup finds the public key built into it, the one in src\CWAccess.Installer\update-key.xml. It holds no
         /// private part (the private key must never be built into the setup) and is big enough to be accepted.
         /// </summary>

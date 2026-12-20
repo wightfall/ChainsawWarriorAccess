@@ -250,6 +250,19 @@ namespace CWAccess.Tests
             Assert.False(EndGameScreen.ShowsScore(null, 0));
         }
 
+        /// <summary>A screen that is missing, hidden or destroyed has nothing to list.</summary>
+        [Fact]
+        public void AScreenThatIsNotShownHasNoItems()
+        {
+            GameObject hidden = Unity.Object("Options");
+            GameObject gone = Unity.Object("Help");
+            Unity.Hide(hidden);
+            Unity.Destroy(gone);
+            Assert.Empty(UIScan.Scan(null));
+            Assert.Empty(UIScan.Scan(hidden));
+            Assert.Empty(UIScan.Scan(gone));
+        }
+
         /// <summary>Buttons without a caption get the mod's name; texts that are only punctuation are left out.</summary>
         [Fact]
         public void ControlsAndTextsAreNamedAndPlaceholdersLeftOut()

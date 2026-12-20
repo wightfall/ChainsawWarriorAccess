@@ -80,6 +80,29 @@ namespace CWAccess.Tests
             string vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\Games\"\n\t}\n}";
             Assert.Equal(new[] { @"C:\Program Files (x86)\Steam", @"D:\Games" }, ModInstaller.LibraryPaths(vdf).ToArray());
         }
+
+        /// <summary>Steam on another drive is found through the registry ("d:/steam" as Steam writes it), before Program Files.</summary>
+        [Fact]
+        public void SteamOutsideProgramFilesIsLookedForFirst()
+        {
+            List<string> roots = ModInstaller.SteamRoots(new[] { "d:/steam", "", null, @"C:\Program Files (x86)\Steam\" }, @"C:\Program Files (x86)", @"C:\Program Files");
+            Assert.Equal(new[] { @"d:\steam", @"C:\Program Files (x86)\Steam", @"C:\Program Files\Steam" }, roots);
+        }
+
+        /// <summary>Steam writes its own folder in lower case; the setup shows it as InstallPath and Windows write it, once.</summary>
+        [Fact]
+        public void TheSteamFolderIsNotShownInSteamsLowerCase()
+        {
+            Assert.Equal(new[] { @"C:\Program Files (x86)\Steam", @"C:\Program Files\Steam" }, ModInstaller.SteamRoots(new[] { "c:/program files (x86)/steam" }, @"C:\Program Files (x86)", @"C:\Program Files"));
+            Assert.Equal(new[] { @"D:\Games\Steam" }, ModInstaller.SteamRoots(new[] { "d:/games/steam", @"D:\Games\Steam", "d:/games/steam" }, null, null));
+        }
+
+        /// <summary>With nothing in the registry the usual Program Files folders are still looked at.</summary>
+        [Fact]
+        public void WithoutTheRegistryTheProgramFilesFoldersRemain()
+        {
+            Assert.Equal(new[] { @"C:\Program Files (x86)\Steam", @"C:\Program Files\Steam" }, ModInstaller.SteamRoots(null, @"C:\Program Files (x86)", @"C:\Program Files"));
+        }
     }
 
     /// <summary>Installs into a fake game folder holding a copy of the real game's Assembly-CSharp.dll.</summary>

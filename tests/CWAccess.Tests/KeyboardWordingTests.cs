@@ -33,7 +33,7 @@ namespace CWAccess.Tests
         private const string PassageKey = "Announcement_DefaultTextSecretPassage";
         private const string Passage = "You are in a secret passage. Press the button to bypass or press on the card itself to select it.\\n\\nHouse Card Info\\nCurrent Deck: %deckNumber\\nCurrent Card: %cardCurrent/%cardTotal";
 
-        private static string Spoken(string shown)
+        private static string AsSpoken(string shown)
         {
             return TextUtil.CleanRaw(TextUtil.Clean(shown));
         }
@@ -43,11 +43,11 @@ namespace CWAccess.Tests
         {
             FakeGame.Texts(PickerKey, PickerShown);
             const string keys = "Select item. Press Enter on a card to choose it, or I to hear everything printed on it.";
-            Assert.Equal(keys, Spoken(PickerShown));
+            Assert.Equal(keys, AsSpoken(PickerShown));
             Assert.Equal(keys, G.Text(PickerKey));
             Assert.Equal("Select item. Press and hold any card to expand it and view it.", G.ScreenText(PickerKey));
             // Texts that are no mouse instruction are said as they are.
-            Assert.Equal("Select item.", Spoken("Select item."));
+            Assert.Equal("Select item.", AsSpoken("Select item."));
         }
 
         [Fact]
@@ -55,14 +55,14 @@ namespace CWAccess.Tests
         {
             FakeGame.Texts(PassageKey, Passage);
             string shown = Passage.Replace("%deckNumber", "One").Replace("%cardCurrent", "3").Replace("%cardTotal", "54");
-            Assert.Equal("You are in a secret passage. Choose Bypass Card to skip the card, or press F to turn it over. House Card Info Current Deck: One Current Card: 3/54", Spoken(shown));
+            Assert.Equal("You are in a secret passage. Choose Bypass Card to skip the card, or press F to turn it over. House Card Info Current Deck: One Current Card: 3/54", AsSpoken(shown));
         }
 
         [Fact]
         public void ScreenTextsOutsideTheGamesTableAreWordedForTheKeysToo()
         {
             Assert.Equal("Endurance tracks how much damage you can take from poison and radiation. W says the maximum damage you can take.",
-                Spoken("Endurance tracks how much damage you can take from poison and radiation. The maximum damage you can take is displayed in the bottom right of the screen."));
+                AsSpoken("Endurance tracks how much damage you can take from poison and radiation. The maximum damage you can take is displayed in the bottom right of the screen."));
         }
 
         [Fact]
@@ -76,7 +76,7 @@ namespace CWAccess.Tests
                 File.Copy(ThaiGame, Path.Combine(dir, "Languages", "game", "th.txt"));
                 FakeGame.Texts(PickerKey, PickerShown);
                 Loc.Init(dir, "th");
-                Assert.Equal("เลือกไอเท็ม กด Enter บนการ์ดเพื่อเลือก หรือกด I เพื่อฟังข้อความทั้งหมดบนการ์ด", Spoken(PickerShown));
+                Assert.Equal("เลือกไอเท็ม กด Enter บนการ์ดเพื่อเลือก หรือกด I เพื่อฟังข้อความทั้งหมดบนการ์ด", AsSpoken(PickerShown));
                 Assert.Equal("Select item. Press and hold any card to expand it and view it.", G.ScreenText(PickerKey));
             }
             finally
@@ -91,10 +91,10 @@ namespace CWAccess.Tests
         {
             FakeGame.Texts(PickerKey, PickerShown, "FrontEnd_NewGame", "New Game");
             GameText.Load(LanguageFile.Parse("[keys]\nFrontEnd_NewGame = Neues Spiel\n"));
-            Assert.Equal("Select item. Press Enter on a card to choose it, or I to hear everything printed on it.", Spoken(PickerShown));
-            Assert.Equal("Neues Spiel", Spoken("New Game"));
+            Assert.Equal("Select item. Press Enter on a card to choose it, or I to hear everything printed on it.", AsSpoken(PickerShown));
+            Assert.Equal("Neues Spiel", AsSpoken("New Game"));
             GameText.Load(LanguageFile.Parse("[keys]\n" + PickerKey + " = Gegenstand wählen.\\nEnter wählt die Karte.\n"));
-            Assert.Equal("Gegenstand wählen. Enter wählt die Karte.", Spoken(PickerShown));
+            Assert.Equal("Gegenstand wählen. Enter wählt die Karte.", AsSpoken(PickerShown));
         }
 
         [Fact]

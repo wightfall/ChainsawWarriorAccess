@@ -758,7 +758,10 @@ namespace CWAccess
         private static readonly string[] SaveFiles = { "meta.dat", "save1.dat", "save2.dat", "save3.dat" };
 
         /// <summary>Where backupsaves puts each backup, in a folder of its own named by the time (yyyyMMdd-HHmmss).</summary>
-        private static string SaveBackupRoot => Path.Combine(Entry.ModDir, "saves-backup");
+        private static string SaveBackupRoot => Path.Combine(Entry.ModDir, SaveBackupFolder);
+
+        /// <summary>The setup knows this folder by the same name (ModInstaller.SaveBackupFolder) and never deletes it.</summary>
+        internal const string SaveBackupFolder = "saves-backup";
 
         /// <summary>The newest backup's folder, or null when there is none.</summary>
         internal static string NewestSaveBackup(string root)

@@ -490,6 +490,8 @@ namespace CWAccess.Installer
                     byte[] sigFile = await github.DownloadSmallAsync(sigAsset, UpdateSignature.MaxSmallFile);
                     if (!UpdateSignature.SignatureValid(sumsFile, sigFile, key)) throw new UpdateVerificationException(SetupText.T("err_bad_signature", "The signature of the newest release on GitHub is not valid, so nothing was installed. Download the release from the releases page instead."));
                     Dictionary<string, string> sums = UpdateSignature.ParseSums(sumsFile);
+                    // The tag is not signed: the signed name of the zip must carry the same version.
+                    UpdateSignature.CheckVersion(zip.Name, latest.Version);
                     Event(SetupText.F("ev_downloading", "Downloading {0}...", zip.Name));
                     progress.Value = 0;
                     progress.Visible = true;
@@ -507,7 +509,11 @@ namespace CWAccess.Installer
                             tempSetup = null;
                         }
                         // A setup that downloaded but does not match is not used, and stops the install.
-                        if (tempSetup != null) UpdateSignature.CheckFile(sums, setup.Name, tempSetup);
+                        if (tempSetup != null)
+                        {
+                            UpdateSignature.CheckFile(sums, setup.Name, tempSetup);
+                            UpdateSignature.CheckVersion(setup.Name, latest.Version);
+                        }
                     }
                     if (tempSetup == null)
                     {
@@ -580,14 +586,15 @@ namespace CWAccess.Installer
             }
         }
 
-        private void OfferElevation()
+        /// <summary>Offers to start the setup again as administrator, to install or, with uninstall, to uninstall.</summary>
+        private void OfferElevation(bool uninstall = false)
         {
             if (MessageBox.Show(this, SetupText.T("ask_admin", "Restart setup as administrator?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             try
             {
-                string args = "--install --game \"" + gameDir + "\"";
-                if (useLanguageCheck.Checked) args += " --mod-language " + SetupText.Current;
-                if (startGameCheck.Checked) args += " --start-game";
+                string args = (uninstall ? "--uninstall" : "--install") + " --game " + Options.Quote(gameDir);
+                if (!uninstall && useLanguageCheck.Checked) args += " --mod-language " + SetupText.Current;
+                if (!uninstall && startGameCheck.Checked) args += " --start-game";
                 Process.Start(new ProcessStartInfo(Application.ExecutablePath, args) { Verb = "runas", UseShellExecute = true });
                 Close();
             }
@@ -641,6 +648,12 @@ namespace CWAccess.Installer
                 Event(SetupText.T("ev_wait_writing", "Please wait: the mod's files are being written. The setup can be closed in a few seconds."));
             }
             base.OnFormClosing(e);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (stage == InstallStage.Downloading) github.StopDownloads();
+            base.OnFormClosed(e);
         }
 
         // ------------------------------------------------------------------ buttons
@@ -704,6 +717,12 @@ namespace CWAccess.Installer
             try
             {
                 Installer.Uninstall(keep, Event);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                // As for an install: Windows did not allow changing the game folder, so the setup can ask for more rights.
+                Event(SetupText.F("err_uninstall", "Uninstall failed: {0}", ex.Message));
+                OfferElevation(uninstall: true);
             }
             catch (Exception ex)
             {

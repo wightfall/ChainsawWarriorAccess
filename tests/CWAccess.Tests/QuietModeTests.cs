@@ -182,6 +182,115 @@ namespace CWAccess.Tests
             Assert.True(inst.IsPatched);
         }
 
+        /// <summary>
+        /// An older setup run by a script does not take a newer mod back: quiet mode says 6 and changes nothing, as the
+        /// window asks first; --force installs the setup's version anyway.
+        /// </summary>
+        [Fact]
+        public void QuietModeDoesNotPutAnOlderVersionOverANewerOneUnlessForced()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+            ModInstaller inst = Installer;
+            Version installed = inst.InstalledVersion;
+            Assert.NotNull(installed);
+            string ini = Path.Combine(inst.ModDir, "CWAccess.ini");
+            File.WriteAllText(ini, "AnnounceDice = False\n");
+
+            QuietHost older = Host(TempGame.Package());
+            older.OwnVersion = () => new Version(0, 0, 1, 0);
+            Assert.Equal(ExitCode.NewerInstalled, Run(older, "--quiet", "--game", game.Dir, "--mod-language", "th"));
+            Assert.Equal(installed, inst.InstalledVersion);
+            Assert.Equal("AnnounceDice = False\n", File.ReadAllText(ini));
+            Assert.Contains(printed, l => l.Contains("--force"));
+
+            QuietHost forced = Host(TempGame.Package());
+            forced.OwnVersion = () => new Version(0, 0, 1, 0);
+            Assert.Equal(ExitCode.Done, Run(forced, "--quiet", "--force", "--game", game.Dir));
+        }
+
+        /// <summary>
+        /// After a Steam update took the loader away, an older setup still repairs the game: the newer mod's files stay as
+        /// they are, and only its loader is put back (README, "After a Steam update").
+        /// </summary>
+        [Theory]
+        [InlineData(LoaderState.Gone)]
+        [InlineData(LoaderState.BootMissing)]
+        public void AnOlderSetupPutsTheLoaderOfANewerModBack(LoaderState broken)
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+            ModInstaller inst = Installer;
+            string notes = Path.Combine(inst.ModDir, "CWAccess-README.md");
+            File.WriteAllText(notes, "the newer version's");
+            if (broken == LoaderState.Gone) File.WriteAllBytes(inst.AssemblyPath, game.Original);
+            else File.Delete(Path.Combine(inst.ManagedDir, ModInstaller.BootDll));
+            Assert.Equal(broken, inst.CheckLoader());
+
+            QuietHost older = Host(TempGame.Package());
+            older.OwnVersion = () => new Version(0, 0, 1, 0);
+            Assert.Equal(ExitCode.Done, Run(older, "--quiet", "--game", game.Dir));
+            Assert.Equal(LoaderState.Ready, inst.CheckLoader());
+            Assert.Equal("the newer version's", File.ReadAllText(notes));
+            Assert.DoesNotContain(printed, l => l.Contains("Nothing was changed"));
+        }
+
+        /// <summary>
+        /// "D:" (and "D:\" typed with one backslash before its quote, which arrives as D:) is the drive, not the folder
+        /// Windows remembers for it: that one could be a copy of the game nobody named.
+        /// </summary>
+        [Fact]
+        public void ADriveAloneIsNotTheFolderInUseOnIt()
+        {
+            string before = Environment.CurrentDirectory, drive = game.Dir.Substring(0, 2);
+            Environment.CurrentDirectory = game.Dir;
+            try
+            {
+                Assert.Equal(game.Dir, Path.GetFullPath(drive));
+                Assert.Null(ModInstaller.ResolveGameFolder(drive, null));
+                Assert.Equal(ExitCode.NoGame, Run(Host(TempGame.Package()), "--quiet", "--game", drive + "\""));
+            }
+            finally
+            {
+                Environment.CurrentDirectory = before;
+            }
+            Assert.False(Installer.HasModFiles);
+        }
+
+        /// <summary>A game folder given with a backslash at its end is the same folder, and is shown without it.</summary>
+        [Fact]
+        public void AGameFolderEndingInABackslashIsTheSameFolder()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir + "\\"));
+            Assert.Contains("Game folder: " + game.Dir, printed);
+            Assert.Equal(game.Dir, ModInstaller.ResolveGameFolder(game.Dir + "\\", null));
+        }
+
+        /// <summary>
+        /// The setup started again as administrator gets the folder quoted as Windows reads it back: a backslash before the
+        /// closing quote is doubled, or it would swallow the quote and every option after it.
+        /// </summary>
+        [Fact]
+        public void AFolderIsQuotedSoWindowsReadsItBackWhole()
+        {
+            Assert.Equal("\"D:\\Games\\CW\\\\\"", Options.Quote(@"D:\Games\CW\"));
+            Assert.Equal("\"D:\\My Games\\CW\"", Options.Quote(@"D:\My Games\CW"));
+            Assert.Equal("\"\"", Options.Quote(null));
+        }
+
+        /// <summary>
+        /// --game "D:\Games\CW\" typed like that: Windows takes the \" as a quote in the folder's name and hands over the
+        /// options after it in one piece with it. The folder ends at the quote, and those options still count.
+        /// </summary>
+        [Fact]
+        public void AFolderTypedWithABackslashBeforeItsQuoteKeepsTheOptionsAfterIt()
+        {
+            Options o = Options.Parse(new[] { "--force", "--game", "D:\\My Games\\CW\" --quiet --mod-language th", "--start-game" });
+            Assert.Equal(@"D:\My Games\CW", o.GameDir);
+            Assert.Equal("th", o.ModLanguage);
+            Assert.True(o.Force && o.Quiet && o.StartGame);
+            Assert.Equal(@"D:\Games\CW", Options.Parse(new[] { "--game", "D:\\Games\\CW\" " }).GameDir);
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir + "\""));
+        }
+
         /// <summary>--mod-language takes a language code only: anything else could write other settings into CWAccess.ini.</summary>
         [Theory]
         [InlineData("th\nCommandFile = true")]
@@ -229,6 +338,8 @@ namespace CWAccess.Tests
             foreach (string i in new[] { "--install", "/install", "-install", "/INSTALL" }) Assert.True(Options.Parse(new[] { i }).InstallNow, i);
             foreach (string u in new[] { "--uninstall", "/uninstall", "-uninstall" }) Assert.True(Options.Parse(new[] { u }).Uninstall, u);
             foreach (string s in new[] { "--start-game", "/start-game", "-start-game" }) Assert.True(Options.Parse(new[] { s }).StartGame, s);
+            foreach (string f in new[] { "--force", "/force", "-force", "/FORCE" }) Assert.True(Options.Parse(new[] { f }).Force, f);
+            Assert.False(Options.Parse(new[] { "--quiet" }).Force);
             Assert.Equal(@"D:\Games\CW", Options.Parse(new[] { "/game", "\"D:\\Games\\CW\"" }).GameDir);
             Assert.Equal("th", Options.Parse(new[] { "-mod-language", "th" }).ModLanguage);
             Assert.Equal(string.Empty, Options.Parse(new[] { "--game" }).GameDir);
@@ -241,7 +352,7 @@ namespace CWAccess.Tests
         public void TheReadmeNamesEveryOptionAndExitCode()
         {
             string readme = File.ReadAllText(Path.Combine(TestPaths.Root, "README.md"), Encoding.UTF8);
-            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "/s", "-s", "--s", "/install", "-install" })
+            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "--force", "/s", "-s", "--s", "/install", "-install" })
             {
                 Assert.True(readme.Contains("`" + option), option);
             }

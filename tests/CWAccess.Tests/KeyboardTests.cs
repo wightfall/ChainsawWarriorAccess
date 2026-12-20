@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CWAccess.Audio;
 using CWAccess.Nav;
+using CWAccess.Patches;
 using CWAccess.Speech;
 using UnityEngine;
 using Xunit;
@@ -48,6 +49,7 @@ namespace CWAccess.Tests
                     var item = NavItem.Button(name, () => name, () => Pressed.Add(name));
                     if (name == "Options") item.Details = () => "Sound and music";
                     if (name == "Volume") item.Adjust = d => Changes.Add(d);
+                    if (name == "Broken") item.Activate = () => throw new InvalidOperationException("the button is gone");
                     items.Add(item);
                 }
                 return items;
@@ -237,6 +239,69 @@ namespace CWAccess.Tests
             TakeSpeech();
             Key(KeyCode.Backspace);
             Assert.Empty(Spoken);
+        }
+
+        /// <summary>A press that fails is said and its reason logged, not lost in silence; the keys go on working.</summary>
+        [Fact]
+        public void APressThatFailsSaysSoInsteadOfStayingSilent()
+        {
+            Show("Broken", "Two");
+            Key(KeyCode.Return);
+            Assert.Equal(Loc.Get("key_failed"), LastSpoken);
+            Assert.Contains(Cue.Unavailable, Cues);
+            Assert.Equal(KeyCode.None, AccessController.CurrentKey);
+            TakeSpeech();
+            Key(KeyCode.DownArrow);
+            Assert.Equal("Two", Focused);
+        }
+
+        /// <summary>
+        /// The game's own code for a button fails: Unity only writes it to its log, where the click looks for it (the
+        /// first error counts, warnings do not), and the press says that it did not work.
+        /// </summary>
+        [Fact]
+        public void AGameButtonWhoseOwnCodeFailsSaysSo()
+        {
+            var errors = new ClickErrors();
+            errors.OnLog("A texture is missing.", string.Empty, LogType.Warning);
+            errors.OnLog("Something is odd.", string.Empty, LogType.Error);
+            errors.ThrowIfAny("Button_Load");
+            errors.OnLog("InvalidOperationException: Steamworks is not initialized.", "CLoadScreen.SetState ()", LogType.Exception);
+            errors.OnLog("NullReferenceException: later", string.Empty, LogType.Exception);
+            var e = Assert.Throws<InvalidOperationException>(() => errors.ThrowIfAny("Button_Load"));
+            Assert.Equal("the game's own code for Button_Load failed: InvalidOperationException: Steamworks is not initialized.\nCLoadScreen.SetState ()", e.Message);
+
+            GameObject button = Unity.Object("Button_Load");
+            Unity.OnClick(button, () => errors.ThrowIfAny("Button_Load"));
+            Navigator.SetContext(new ButtonMenu(button));
+            TakeSpeech();
+            Key(KeyCode.Return);
+            Assert.Same(button, Assert.Single(Unity.Clicked));
+            Assert.Equal(Loc.Get("key_failed"), LastSpoken);
+            Assert.Contains(Cue.Unavailable, Cues);
+        }
+
+        /// <summary>A menu with one button of the game.</summary>
+        private sealed class ButtonMenu : ScreenContext
+        {
+            private readonly GameObject button;
+
+            public ButtonMenu(GameObject button)
+            {
+                this.button = button;
+            }
+
+            public override string Id => "test:button";
+
+            public override string Title()
+            {
+                return "Test menu";
+            }
+
+            public override List<NavItem> Build()
+            {
+                return new List<NavItem> { NavItem.Button("load", () => "Load", () => ClickPatches.Click(button)) };
+            }
         }
 
         /// <summary>Escape and Backspace both go back where the screen has a way back.</summary>

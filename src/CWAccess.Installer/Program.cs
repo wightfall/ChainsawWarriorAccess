@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace CWAccess.Installer
 {
     /// <summary>
-    /// Command line: [--install] [--uninstall] [--quiet] [--game "folder"] [--mod-language code] [--start-game], each also
+    /// Command line: [--install] [--uninstall] [--quiet] [--force] [--game "folder"] [--mod-language code] [--start-game], each also
     /// written /install or -install (and --quiet as /s, -s or --s), in any case. README, "How the setup works", lists them.
     /// --quiet works without a window: installs the built-in package (or uninstalls with --uninstall).
     /// </summary>
@@ -17,6 +17,9 @@ namespace CWAccess.Installer
         public bool Uninstall;
         public bool Quiet;
         public bool StartGame;
+
+        /// <summary>--force: quiet mode may put its version over a newer one that is installed.</summary>
+        public bool Force;
 
         /// <summary>The folder given with --game: empty when --game came without one (then no game folder is used).</summary>
         public string GameDir;
@@ -36,11 +39,51 @@ namespace CWAccess.Installer
                 else if (a == "--uninstall") o.Uninstall = true;
                 else if (a == "--quiet" || a == "--s" || a == "-s") o.Quiet = true;
                 else if (a == "--start-game") o.StartGame = true;
+                else if (a == "--force") o.Force = true;
                 // A --game without its folder must not turn into "find the game": quiet mode would patch another copy.
-                else if (a == "--game") o.GameDir = i + 1 < args.Length ? args[++i].Trim('"') : string.Empty;
+                else if (a == "--game")
+                {
+                    string folder = i + 1 < args.Length ? args[++i].TrimStart('"') : string.Empty;
+                    // "D:\Games\CW\" typed like that: Windows takes the \" as a quote in the name and goes on to the next
+                    // one, so the options after the folder come along with it. No folder has a quote in its name: it ends
+                    // there, and the rest is read as the options it is.
+                    int quote = folder.IndexOf('"');
+                    if (quote >= 0)
+                    {
+                        var all = new List<string>(args);
+                        all.InsertRange(i + 1, folder.Substring(quote + 1).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries));
+                        args = all.ToArray();
+                        folder = folder.Substring(0, quote);
+                    }
+                    o.GameDir = folder;
+                }
                 else if (a == "--mod-language" && i + 1 < args.Length) o.ModLanguage = args[++i].Trim('"');
             }
             return o;
+        }
+
+        /// <summary>
+        /// One argument for a command line, quoted as Windows reads it back: backslashes before the closing quote are
+        /// doubled ("D:\Games\CW\" would otherwise end in \" and swallow the quote and every option after it).
+        /// </summary>
+        public static string Quote(string arg)
+        {
+            var sb = new System.Text.StringBuilder("\"");
+            int backslashes = 0;
+            foreach (char c in arg ?? string.Empty)
+            {
+                if (c == '\\')
+                {
+                    backslashes++;
+                    continue;
+                }
+                // Backslashes before a quote are doubled, and the quote escaped.
+                sb.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes);
+                backslashes = 0;
+                sb.Append(c);
+            }
+            sb.Append('\\', backslashes * 2);
+            return sb.Append('"').ToString();
         }
     }
 
@@ -64,6 +107,9 @@ namespace CWAccess.Installer
 
         /// <summary>Windows did not allow writing to the game folder: run the setup as administrator.</summary>
         public const int AccessDenied = 5;
+
+        /// <summary>A newer version of the mod is installed than the one built into the setup (--force installs it anyway).</summary>
+        public const int NewerInstalled = 6;
     }
 
     /// <summary>
@@ -78,6 +124,7 @@ namespace CWAccess.Installer
         public Func<Stream> OpenPackage = () => typeof(QuietHost).Assembly.GetManifestResourceStream("payload.zip");
         public string SetupPath = Application.ExecutablePath;
         public Func<bool, bool> StartGame = ModInstaller.StartGame;
+        public Func<Version> OwnVersion = () => Versions.Normalize(Assembly.GetExecutingAssembly().GetName().Version);
         public Action<string> Print = Console.WriteLine;
     }
 
@@ -133,8 +180,28 @@ namespace CWAccess.Installer
                 {
                     if (package != null)
                     {
-                        inst.Install(package, say);
-                        inst.InstallUpdaterCopy(host.SetupPath);
+                        // As the window asks before it puts an older version over a newer one, quiet mode does not do it
+                        // unasked: an old setup run by a script would otherwise take a newer mod back.
+                        Version installed = inst.InstalledVersion, own = host.OwnVersion();
+                        if (o.Force || !Versions.IsNewer(installed, own))
+                        {
+                            inst.Install(package, say);
+                            inst.InstallUpdaterCopy(host.SetupPath);
+                        }
+                        else
+                        {
+                            string newer = "Chainsaw Warrior Access " + Versions.Show(installed) + " is installed, which is newer than this setup's " + Versions.Show(own) + ". ";
+                            LoaderState loader = inst.CheckLoader();
+                            if (loader != LoaderState.Gone && loader != LoaderState.BootMissing)
+                            {
+                                say(newer + "Nothing was changed; --force installs " + Versions.Show(own) + " anyway.");
+                                return ExitCode.NewerInstalled;
+                            }
+                            // A Steam update took the loader away, and the game starts no mod at all: the newer mod stays as
+                            // it is, and only its loader is put back.
+                            say(newer + "It is kept, and only its loader is set up again.");
+                            inst.SetUpLoader(say);
+                        }
                     }
                     else if (Directory.Exists(inst.ModDir))
                     {

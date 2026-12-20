@@ -118,6 +118,19 @@ namespace CWAccess.Installer
             if (sums == null || assetName == null || !sums.TryGetValue(assetName, out string expected) || Sha256(path) != expected)
                 throw new UpdateVerificationException(SetupText.F("err_bad_hash", "{0} does not match the signed checksums of the release, so nothing was installed. Download the release from the releases page instead.", assetName));
         }
+
+        /// <summary>
+        /// Throws when the version in a release file's name is not the release's own version. The names are in the signed
+        /// checksums (ChainsawWarriorAccess-v0.3.10.zip), but the version offered comes from the release's tag, which the
+        /// signature does not cover: old signed files put up again under a newer tag would otherwise be installed as an
+        /// update, and offered again every time.
+        /// </summary>
+        public static void CheckVersion(string assetName, Version release)
+        {
+            Version named = Versions.Parse(assetName);
+            if (named == null || release == null || Versions.Normalize(named) != Versions.Normalize(release))
+                throw new UpdateVerificationException(SetupText.F("err_wrong_version", "{0} is not version {1}, the version of the release, so nothing was installed. Download the release from the releases page instead.", assetName, release != null ? Versions.Show(release) : "?"));
+        }
     }
 
     /// <summary>A downloaded release that could not be shown to come from the maintainer.</summary>
