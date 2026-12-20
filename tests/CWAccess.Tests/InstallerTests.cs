@@ -89,6 +89,14 @@ namespace CWAccess.Tests
             Assert.Equal(new[] { @"d:\steam", @"C:\Program Files (x86)\Steam", @"C:\Program Files\Steam" }, roots);
         }
 
+        /// <summary>Steam writes its own folder in lower case; the setup shows it as InstallPath and Windows write it, once.</summary>
+        [Fact]
+        public void TheSteamFolderIsNotShownInSteamsLowerCase()
+        {
+            Assert.Equal(new[] { @"C:\Program Files (x86)\Steam", @"C:\Program Files\Steam" }, ModInstaller.SteamRoots(new[] { "c:/program files (x86)/steam" }, @"C:\Program Files (x86)", @"C:\Program Files"));
+            Assert.Equal(new[] { @"D:\Games\Steam" }, ModInstaller.SteamRoots(new[] { "d:/games/steam", @"D:\Games\Steam", "d:/games/steam" }, null, null));
+        }
+
         /// <summary>With nothing in the registry the usual Program Files folders are still looked at.</summary>
         [Fact]
         public void WithoutTheRegistryTheProgramFilesFoldersRemain()

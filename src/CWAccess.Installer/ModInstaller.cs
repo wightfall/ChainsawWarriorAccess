@@ -564,8 +564,8 @@ namespace CWAccess.Installer
 
         /// <summary>
         /// The folders Steam may be installed in: where Windows' registry says Steam is (Steam on another drive, such as
-        /// D:\Steam), then the usual Program Files folders. Steam writes its path with "/" ("d:/steam"); empty or unusable
-        /// values are left out, and each folder comes once.
+        /// D:\Steam), then the usual Program Files folders. Steam writes its path with "/" and in lower case
+        /// ("d:/steam"); empty or unusable values are left out, and each folder comes once.
         /// </summary>
         public static List<string> SteamRoots(IEnumerable<string> registryPaths, string programFilesX86, string programFiles)
         {
@@ -580,7 +580,10 @@ namespace CWAccess.Installer
                 string path = c.Trim().Trim('"').Replace('/', Path.DirectorySeparatorChar);
                 if (path.Length > 3) path = path.TrimEnd(Path.DirectorySeparatorChar);
                 if (path.Length == 0 || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) continue;
-                if (!result.Contains(path, StringComparer.OrdinalIgnoreCase)) result.Add(path);
+                int same = result.FindIndex(r => string.Equals(r, path, StringComparison.OrdinalIgnoreCase));
+                if (same < 0) result.Add(path);
+                // The same folder again: shown as InstallPath or Windows writes it, not in Steam's lower case.
+                else if (result[same] == result[same].ToLowerInvariant()) result[same] = path;
             }
             return result;
         }
