@@ -407,9 +407,7 @@ against its SHA-256, and the NVDA client's signature by NV Access. A file that f
 from, `lib\`; delete the folder and run the script again.
 
 `.\tools\check-languages.ps1` checks the language files against `Languages\template.txt` without the game (no unknown
-key, the same `{0}` placeholders as English). GitHub runs it on every pull request, together with a build of the setup and
-of the speech helper (`.github\workflows\checks.yml`); the mod and the unit tests need the game, so they run on the
-release computer.
+key, the same `{0}` placeholders as English), so it can also run where the game is not installed, such as on GitHub.
 
 `package.ps1` also checks that `Entry.Version` in `src\CWAccess\Entry.cs` is the `<Version>` of `Directory.Build.props`,
 and every program file of the release for signs of a file-infecting virus before you publish. It never copies anything
