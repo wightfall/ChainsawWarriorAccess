@@ -516,6 +516,9 @@ namespace CWAccess.Installer
                 try
                 {
                     string full = Path.GetFullPath(given);
+                    // "D:\Games\CW\" is the same folder as "D:\Games\CW", and is shown and passed on that way.
+                    string root = Path.GetPathRoot(full) ?? string.Empty;
+                    if (full.Length > root.Length) full = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                     return IsGameFolder(full) ? full : null;
                 }
                 catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException || e is SecurityException)
@@ -542,18 +545,69 @@ namespace CWAccess.Installer
 
         public static IEnumerable<string> SteamLibraries()
         {
-            var roots = new List<string>
-            {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"),
-            };
+            var roots = SteamRoots(RegistrySteamPaths(), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
             var result = new List<string>(roots);
             foreach (string root in roots)
             {
-                string vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
-                if (File.Exists(vdf)) result.AddRange(LibraryPaths(File.ReadAllText(vdf)));
+                try
+                {
+                    string vdf = Path.Combine(root, "steamapps", "libraryfolders.vdf");
+                    if (File.Exists(vdf)) result.AddRange(LibraryPaths(File.ReadAllText(vdf)));
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException || e is SecurityException)
+                {
+                    // A Steam folder that cannot be read: the others are still looked at.
+                }
             }
             return result.Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The folders Steam may be installed in: where Windows' registry says Steam is (Steam on another drive, such as
+        /// D:\Steam), then the usual Program Files folders. Steam writes its path with "/" ("d:/steam"); empty or unusable
+        /// values are left out, and each folder comes once.
+        /// </summary>
+        public static List<string> SteamRoots(IEnumerable<string> registryPaths, string programFilesX86, string programFiles)
+        {
+            var result = new List<string>();
+            var candidates = new List<string>();
+            if (registryPaths != null) candidates.AddRange(registryPaths);
+            if (!string.IsNullOrEmpty(programFilesX86)) candidates.Add(Path.Combine(programFilesX86, "Steam"));
+            if (!string.IsNullOrEmpty(programFiles)) candidates.Add(Path.Combine(programFiles, "Steam"));
+            foreach (string c in candidates)
+            {
+                if (string.IsNullOrWhiteSpace(c)) continue;
+                string path = c.Trim().Trim('"').Replace('/', Path.DirectorySeparatorChar);
+                if (path.Length > 3) path = path.TrimEnd(Path.DirectorySeparatorChar);
+                if (path.Length == 0 || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) continue;
+                if (!result.Contains(path, StringComparer.OrdinalIgnoreCase)) result.Add(path);
+            }
+            return result;
+        }
+
+        /// <summary>Steam's folder as the registry gives it: the user's SteamPath, then the machine's InstallPath (32 and 64-bit views).</summary>
+        private static IEnumerable<string> RegistrySteamPaths()
+        {
+            var paths = new List<string>();
+            AddRegistryValue(paths, Microsoft.Win32.Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath");
+            AddRegistryValue(paths, Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
+            AddRegistryValue(paths, Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Valve\Steam", "InstallPath");
+            return paths;
+        }
+
+        private static void AddRegistryValue(List<string> paths, Microsoft.Win32.RegistryKey hive, string key, string name)
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey k = hive.OpenSubKey(key))
+                {
+                    if (k?.GetValue(name) is string value && value.Length > 0) paths.Add(value);
+                }
+            }
+            catch (Exception e) when (e is SecurityException || e is UnauthorizedAccessException || e is IOException)
+            {
+                // Not allowed to read it: the usual folders are still looked at.
+            }
         }
 
         /// <summary>The "path" entries of Steam's libraryfolders.vdf.</summary>

@@ -182,6 +182,53 @@ namespace CWAccess.Tests
             Assert.True(inst.IsPatched);
         }
 
+        /// <summary>
+        /// An older setup run by a script does not take a newer mod back: quiet mode says 6 and changes nothing, as the
+        /// window asks first; --force installs the setup's version anyway.
+        /// </summary>
+        [Fact]
+        public void QuietModeDoesNotPutAnOlderVersionOverANewerOneUnlessForced()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+            ModInstaller inst = Installer;
+            Version installed = inst.InstalledVersion;
+            Assert.NotNull(installed);
+            string ini = Path.Combine(inst.ModDir, "CWAccess.ini");
+            File.WriteAllText(ini, "AnnounceDice = False\n");
+
+            QuietHost older = Host(TempGame.Package());
+            older.OwnVersion = () => new Version(0, 0, 1, 0);
+            Assert.Equal(ExitCode.NewerInstalled, Run(older, "--quiet", "--game", game.Dir, "--mod-language", "th"));
+            Assert.Equal(installed, inst.InstalledVersion);
+            Assert.Equal("AnnounceDice = False\n", File.ReadAllText(ini));
+            Assert.Contains(printed, l => l.Contains("--force"));
+
+            QuietHost forced = Host(TempGame.Package());
+            forced.OwnVersion = () => new Version(0, 0, 1, 0);
+            Assert.Equal(ExitCode.Done, Run(forced, "--quiet", "--force", "--game", game.Dir));
+        }
+
+        /// <summary>A game folder given with a backslash at its end is the same folder, and is shown without it.</summary>
+        [Fact]
+        public void AGameFolderEndingInABackslashIsTheSameFolder()
+        {
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir + "\\"));
+            Assert.Contains("Game folder: " + game.Dir, printed);
+            Assert.Equal(game.Dir, ModInstaller.ResolveGameFolder(game.Dir + "\\", null));
+        }
+
+        /// <summary>
+        /// The setup started again as administrator gets the folder quoted as Windows reads it back: a backslash before the
+        /// closing quote is doubled, or it would swallow the quote and every option after it.
+        /// </summary>
+        [Fact]
+        public void AFolderIsQuotedSoWindowsReadsItBackWhole()
+        {
+            Assert.Equal("\"D:\\Games\\CW\\\\\"", Options.Quote(@"D:\Games\CW\"));
+            Assert.Equal("\"D:\\My Games\\CW\"", Options.Quote(@"D:\My Games\CW"));
+            Assert.Equal("\"\"", Options.Quote(null));
+        }
+
         /// <summary>--mod-language takes a language code only: anything else could write other settings into CWAccess.ini.</summary>
         [Theory]
         [InlineData("th\nCommandFile = true")]
@@ -229,6 +276,8 @@ namespace CWAccess.Tests
             foreach (string i in new[] { "--install", "/install", "-install", "/INSTALL" }) Assert.True(Options.Parse(new[] { i }).InstallNow, i);
             foreach (string u in new[] { "--uninstall", "/uninstall", "-uninstall" }) Assert.True(Options.Parse(new[] { u }).Uninstall, u);
             foreach (string s in new[] { "--start-game", "/start-game", "-start-game" }) Assert.True(Options.Parse(new[] { s }).StartGame, s);
+            foreach (string f in new[] { "--force", "/force", "-force", "/FORCE" }) Assert.True(Options.Parse(new[] { f }).Force, f);
+            Assert.False(Options.Parse(new[] { "--quiet" }).Force);
             Assert.Equal(@"D:\Games\CW", Options.Parse(new[] { "/game", "\"D:\\Games\\CW\"" }).GameDir);
             Assert.Equal("th", Options.Parse(new[] { "-mod-language", "th" }).ModLanguage);
             Assert.Equal(string.Empty, Options.Parse(new[] { "--game" }).GameDir);
@@ -241,7 +290,7 @@ namespace CWAccess.Tests
         public void TheReadmeNamesEveryOptionAndExitCode()
         {
             string readme = File.ReadAllText(Path.Combine(TestPaths.Root, "README.md"), Encoding.UTF8);
-            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "/s", "-s", "--s", "/install", "-install" })
+            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "--force", "/s", "-s", "--s", "/install", "-install" })
             {
                 Assert.True(readme.Contains("`" + option), option);
             }
