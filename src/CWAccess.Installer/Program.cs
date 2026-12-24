@@ -7,13 +7,20 @@ using System.Windows.Forms;
 namespace CWAccess.Installer
 {
     /// <summary>
-    /// Command line: [--install] [--uninstall] [--quiet] [--force] [--game "folder"] [--mod-language code] [--start-game], each also
+    /// Command line: [--install] [--update] [--uninstall] [--quiet] [--force] [--game "folder"] [--mod-language code] [--start-game], each also
     /// written /install or -install (and --quiet as /s, -s or --s), in any case. README, "How the setup works", lists them.
     /// --quiet works without a window: installs the built-in package (or uninstalls with --uninstall).
     /// </summary>
     public sealed class Options
     {
         public bool InstallNow;
+
+        /// <summary>
+        /// --update: as --install, but the window looks on GitHub for a newer version first and installs that one. The
+        /// setup restarts itself with it as administrator, so an update stays an update. Quiet mode does not look online.
+        /// </summary>
+        public bool Update;
+
         public bool Uninstall;
         public bool Quiet;
         public bool StartGame;
@@ -36,6 +43,7 @@ namespace CWAccess.Installer
                 if (a.StartsWith("/")) a = "--" + a.Substring(1);
                 else if (a.StartsWith("-") && !a.StartsWith("--") && a.Length > 2) a = "-" + a;
                 if (a == "--install") o.InstallNow = true;
+                else if (a == "--update") o.InstallNow = o.Update = true;
                 else if (a == "--uninstall") o.Uninstall = true;
                 else if (a == "--quiet" || a == "--s" || a == "-s") o.Quiet = true;
                 else if (a == "--start-game") o.StartGame = true;
@@ -60,6 +68,20 @@ namespace CWAccess.Installer
                 else if (a == "--mod-language" && i + 1 < args.Length) o.ModLanguage = args[++i].Trim('"');
             }
             return o;
+        }
+
+        /// <summary>The options that go on with an install as administrator: update, a newer version from GitHub was being installed.</summary>
+        public static string ForInstall(string gameDir, bool update, string modLanguage, bool startGame)
+        {
+            return (update ? "--update" : "--install") + " --game " + Quote(gameDir)
+                   + (modLanguage != null ? " --mod-language " + modLanguage : string.Empty)
+                   + (startGame ? " --start-game" : string.Empty);
+        }
+
+        /// <summary>The options that go on with an uninstall as administrator.</summary>
+        public static string ForUninstall(string gameDir)
+        {
+            return "--uninstall --game " + Quote(gameDir);
         }
 
         /// <summary>
