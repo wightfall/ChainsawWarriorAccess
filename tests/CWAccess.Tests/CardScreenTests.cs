@@ -332,6 +332,38 @@ namespace CWAccess.Tests
             Assert.Contains(Loc.Get("keys_tabs"), Navigator.Context.HelpLines(Navigator.Items));
         }
 
+        /// <summary>
+        /// The cards of another tab are said by the switch, with the arrows or with Enter on a tab, and not a second time as
+        /// cards the game changed; a change by the game after it still is.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SwitchingTabsOnYourOwnCardsIsSaidOnce(bool withArrow)
+        {
+            game.meGameState = EGameState.GS_LoseEquipment;
+            EquipmentPickScreen screen = Picker("Select an Item to discard.", false, Item("Item_Laser_Name", "D"));
+            for (int i = 0; i < 6; i++)
+            {
+                Unity.OnClick(pickTabs[i], () =>
+                {
+                    FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(Item("Item_Pistol_Name", "G")) });
+                    FakeGame.SetField(picker, "mlAllowedCodes", new List<string> { "G" });
+                });
+            }
+            Navigator.SetContext(screen, announce: false);
+            TakeSpeech();
+            if (withArrow) Assert.True(screen.HandleKey(KeyCode.RightArrow, false, false));
+            else Navigator.Items.Single(i => i.Key == "tabG").Activate();
+            Assert.Contains("Gun", Assert.Single(Spoken));
+            TakeSpeech();
+            screen.Tick();
+            Assert.Empty(Spoken);
+            FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(Item("Item_Laser_Name", "D")) });
+            screen.Tick();
+            Assert.Contains("Laser", LastSpoken);
+        }
+
         /// <summary>Where the game allows no tabs, the arrows are not taken and F1 does not name them.</summary>
         [Fact]
         public void LockedPickersHaveNoTabs()

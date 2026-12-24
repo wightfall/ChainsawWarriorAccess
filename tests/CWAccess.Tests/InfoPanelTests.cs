@@ -130,6 +130,36 @@ namespace CWAccess.Tests
             Assert.Same(board, Navigator.Context);
         }
 
+        /// <summary>Choices that come while a list covers the board are said once the list is closed, and only once.</summary>
+        [Fact]
+        public void ChoicesThatComeUnderAListAreSaidWhenItCloses()
+        {
+            CGame game = FakeGame.Start();
+            game.meGameState = EGameState.GS_PreAction;
+            FakeGame.Texts("PlayerAction_Wait", "Wait", "PlayerAction_Escape", "Escape");
+            CUIScreen hud = FakeGame.Hud(Unity, EActionType.AT_Wait);
+            Navigator.SetContext(new Board(null), announce: false);
+            GameWatcher.Tick();
+            Press(KeyCode.L);
+            FakeGame.Actions(hud, EActionType.AT_Escape);
+            TakeSpeech();
+            Wait(0.2f);
+            GameWatcher.Tick();
+            Assert.Empty(Spoken);
+            // The list is closed over the board: ScreenTracker finds no screen here, so it goes back to the board under it.
+            Press(KeyCode.Escape);
+            Assert.IsType<Board>(Navigator.Context);
+            TakeSpeech();
+            Wait(0.2f);
+            GameWatcher.Tick();
+            Assert.Equal(new[] { Board.ActionsSummary() }, Spoken);
+            Assert.Equal(new[] { Cue.Choices }, Cues);
+            TakeSpeech();
+            Wait(0.2f);
+            GameWatcher.Tick();
+            Assert.Empty(Spoken);
+        }
+
         [Fact]
         public void ShiftF1AndF2CloseTheirOwnLists()
         {

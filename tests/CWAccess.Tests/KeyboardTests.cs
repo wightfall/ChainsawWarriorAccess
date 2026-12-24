@@ -76,9 +76,11 @@ namespace CWAccess.Tests
             }
         }
 
-        /// <summary>A screen reader that is always there.</summary>
+        /// <summary>A screen reader that is always there and keeps what it was given to say.</summary>
         private sealed class ScreenReader : ISpeechBackend
         {
+            public readonly List<string> Heard = new List<string>();
+
             public string Name => "NVDA";
 
             public string SpokenName => Loc.Get("speech_backend_nvda");
@@ -90,6 +92,7 @@ namespace CWAccess.Tests
 
             public bool Speak(string text, bool interrupt)
             {
+                Heard.Add(text);
                 return true;
             }
 
@@ -279,6 +282,24 @@ namespace CWAccess.Tests
             Assert.Same(button, Assert.Single(Unity.Clicked));
             Assert.Equal(Loc.Get("key_failed"), LastSpoken);
             Assert.Contains(Cue.Unavailable, Cues);
+        }
+
+        /// <summary>A button whose code writes its result and then fails: the result is heard first, not cut off.</summary>
+        [Fact]
+        public void AFailureComesAfterTheResultOfThePress()
+        {
+            var voice = new ScreenReader();
+            Speaker.UseBackendsForTests(voice, null);
+            GameObject button = Unity.Object("Button_Shoot");
+            Unity.OnClick(button, () =>
+            {
+                Speaker.Queue("The zombie is destroyed.");
+                throw new InvalidOperationException("too late");
+            });
+            Navigator.SetContext(new ButtonMenu(button), announce: false);
+            Key(KeyCode.Return);
+            Speaker.DrainForTests();
+            Assert.Equal(new[] { "The zombie is destroyed.", Loc.Get("key_failed") }, voice.Heard);
         }
 
         /// <summary>A menu with one button of the game.</summary>
