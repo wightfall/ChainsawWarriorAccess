@@ -204,6 +204,7 @@ namespace CWAccess
             ["eq_clips"] = "{0} spare clips",
             ["eq_cats_on"] = "with CATS",
             ["eq_scrambled"] = "scrambled for another {0} of game time",
+            ["eq_works_again"] = "works again",
             ["eq_cost"] = "Cost {0} points",
             ["eq_electrical"] = "electrical",
             ["eq_cats_attached"] = "CATS sight attached",
@@ -659,6 +660,20 @@ namespace CWAccess
             }
         }
 
+        /// <summary>Whether the file is there but cannot be read just now, opened as File.ReadAllText opens it.</summary>
+        private static bool InUse(string path)
+        {
+            if (!File.Exists(path)) return false;
+            try
+            {
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
         private static void RememberStamps()
         {
             stamps.Clear();
@@ -680,6 +695,9 @@ namespace CWAccess
                 if (!stamps.TryGetValue(p, out DateTime before) || before != Stamp(p)) changed = true;
             }
             if (!changed) return false;
+            // The program that saves a file may still hold it. Reading it now would fail and leave the mod in English:
+            // the texts in use stay, and the next check tries again.
+            foreach (string p in WatchedFiles()) if (InUse(p)) return false;
             Use(setting);
             return true;
         }

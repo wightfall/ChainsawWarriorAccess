@@ -199,13 +199,15 @@ namespace CWAccess.Game
             {
                 Match m = p.Match.Match(clean);
                 if (!m.Success) continue;
-                string result = p.Translation;
-                foreach (string name in p.Names)
+                // All parts in one pass, each by its whole name: one name can be the start of another
+                // (%diceplayerhth, %diceplayerhthroll).
+                return Token.Replace(p.Translation, part =>
                 {
+                    string name = part.Groups[1].Value;
+                    if (Array.IndexOf(p.Names, name) < 0) return part.Value;
                     string value = m.Groups[name].Value;
-                    result = result.Replace("%" + name, byText.TryGetValue(value, out string v) ? v : value);
-                }
-                return result;
+                    return byText.TryGetValue(value, out string v) ? v : value;
+                });
             }
             return text;
         }

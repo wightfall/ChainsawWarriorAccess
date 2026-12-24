@@ -190,8 +190,63 @@ namespace CWAccess.Tests
     }
 
     [Collection("game table")]
+    public class FilledInPartsTests
+    {
+        /// <summary>
+        /// A part whose name begins another one's (%diceplayerhth, %diceplayerhthroll) fills in only itself, in whatever
+        /// order the two texts name them.
+        /// </summary>
+        [Theory]
+        [InlineData("Your skill %diceplayerhth, roll %diceplayerhthroll.", "Your skill 7, roll 4.")]
+        [InlineData("Roll %diceplayerhthroll, your skill %diceplayerhth.", "Roll 4, your skill 7.")]
+        public void APartNameInsideAnotherIsLeftAlone(string english, string shown)
+        {
+            try
+            {
+                FakeGameTable.Set(new Dictionary<string, string> { ["Announcement_HtHRoll"] = english });
+                GameText.Load(LanguageFile.Parse("[keys]\nAnnouncement_HtHRoll = TH %diceplayerhthroll / %diceplayerhth\n"));
+                Assert.Equal("TH 4 / 7", GameText.Speak(shown));
+            }
+            finally
+            {
+                GameText.Load(new LanguageFile());
+                FakeGameTable.Set(null);
+            }
+        }
+    }
+
+    [Collection("game table")]
     public class LiveReloadTests
     {
+        /// <summary>The editor still holds the file it saved: the texts in use stay, and the next check reads it.</summary>
+        [Fact]
+        public void AFileStillHeldOpenIsReadLaterAndTheLanguageStays()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "xx.txt");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                File.WriteAllText(file, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.False(Loc.WatchFiles(20003f));
+                    Assert.Equal("xx", Loc.Code);
+                    Assert.Equal("first", Loc.Get("state_on"));
+                }
+                Assert.True(Loc.WatchFiles(20006f));
+                Assert.Equal("second", Loc.Get("state_on"));
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Fact]
         public void SavingTheLanguageFileReloadsIt()
         {

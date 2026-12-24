@@ -77,11 +77,12 @@ download the setup from the releases page instead. Setups before 0.3.9 do not ch
 
 #### Command line
 
-`CWAccess-Setup.exe [--quiet] [--force] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
+`CWAccess-Setup.exe [--quiet] [--force] [--install | --update | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
 
 | Option | Also written | What it does |
 |--------|--------------|--------------|
 | `--install` | `/install`, `-install` | Installs or updates at once, without asking first. |
+| `--update` | `/update`, `-update` | As `--install`, but the window looks on GitHub first and installs a newer version from there; when GitHub cannot be reached it installs nothing. The setup uses it when it restarts as administrator during an update. With `--quiet` nothing is looked up. |
 | `--uninstall` | `/uninstall`, `-uninstall` | Opens the setup ready to uninstall and asks first; with `--quiet`, uninstalls without asking and keeps your settings. |
 | `--quiet` | `/quiet`, `-quiet`, `--s`, `/s`, `-s` | No window: installs or updates from the files built into the setup (a setup built without them, such as a developer build, only sets up the loader for the mod files already in the game folder), or uninstalls with `--uninstall`. |
 | `--force` | `/force`, `-force` | With `--quiet`: installs the setup's version even when a newer version of the mod is installed (without it quiet mode stops with exit code 6, as the window asks first). |

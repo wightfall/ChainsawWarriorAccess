@@ -321,6 +321,7 @@ namespace CWAccess.Screens
                     Activate = () =>
                     {
                         ClickPatches.Click(tab);
+                        OnTabSwitched();
                         Navigator.Rebuild(keepFocus: true);
                         Speaker.Say(TextUtil.Join(Loc.Get("tab_current"), CategoryText()));
                     },
@@ -338,6 +339,11 @@ namespace CWAccess.Screens
             return cost == 1 ? Loc.Get("tab_one", name) : Loc.Get("tab", name, cost);
         }
 
+        /// <summary>The player has just switched tabs, and the cards of the new one are said by that.</summary>
+        protected virtual void OnTabSwitched()
+        {
+        }
+
         /// <summary>Left / Right: the previous or next tab, its cards listed from the first one.</summary>
         protected void SwitchTab(int dir)
         {
@@ -346,6 +352,7 @@ namespace CWAccess.Screens
             int next = CardRules.NextTab(Array.IndexOf(CardRules.TabCodes, CurrentCode()), dir, count);
             if (next < 0 || !UnityObj.Shown(tabs[next])) return;
             ClickPatches.Click(tabs[next]);
+            OnTabSwitched();
             Navigator.Rebuild(keepFocus: false);
             Navigator.FocusIndex(InitialFocus(new List<NavItem>(Navigator.Items)), speak: false);
             NavItem f = Navigator.Focused;
@@ -648,6 +655,13 @@ namespace CWAccess.Screens
         public override void OnEnter()
         {
             base.OnEnter();
+            shownCards = CardsSignature();
+            armed = null;
+        }
+
+        /// <summary>The cards changed because the player switched tabs, not by the game: Tick does not say them again.</summary>
+        protected override void OnTabSwitched()
+        {
             shownCards = CardsSignature();
             armed = null;
         }

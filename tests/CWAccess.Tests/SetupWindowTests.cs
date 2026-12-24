@@ -30,14 +30,14 @@ namespace CWAccess.Tests
         {
             private readonly string game;
 
-            public Window(string language = "en")
+            public Window(string language = "en", string modLanguage = null)
             {
                 game = TestPaths.NewTempDir();
                 string langs = Path.Combine(game, ModInstaller.ModFolder, "Languages");
                 Directory.CreateDirectory(langs);
                 File.Copy(TestPaths.Thai, Path.Combine(langs, "th.txt"));
                 Assert.True(SetupText.Use(game, language));
-                Form = new MainForm(new Options());
+                Form = new MainForm(new Options { ModLanguage = modLanguage });
                 Events.Announcer = null;
             }
 
@@ -78,6 +78,30 @@ namespace CWAccess.Tests
             MethodInfo m = control.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { e.GetType() }, null);
             Assert.NotNull(m);
             m.Invoke(control, new object[] { e });
+        }
+
+        /// <summary>
+        /// --mod-language gives the mod exactly that setting ("auto" too, or a language the setup has no file for) until the
+        /// player chooses a language in the window; what cannot be a language is not written.
+        /// </summary>
+        [Fact]
+        public void TheModGetsTheLanguageGivenOnTheCommandLine()
+        {
+            foreach (string given in new[] { "auto", "de", "th" })
+            {
+                using (var w = new Window("en", given))
+                {
+                    Assert.True(((CheckBox)w["useLanguageCheck"]).Checked);
+                    Assert.Equal(given, w.Form.ModLanguage);
+                }
+            }
+            using (var w = new Window("en", "auto"))
+            {
+                Raise(w["useLanguageCheck"], "OnClick", EventArgs.Empty);
+                Assert.Equal("en", w.Form.ModLanguage);
+            }
+            using (var w = new Window("th", "not a code!")) Assert.Equal("th", w.Form.ModLanguage);
+            using (var w = new Window("th")) Assert.Equal("th", w.Form.ModLanguage);
         }
 
         /// <summary>Tab goes from the language box down through the check boxes and the events to the buttons, row by row.</summary>
