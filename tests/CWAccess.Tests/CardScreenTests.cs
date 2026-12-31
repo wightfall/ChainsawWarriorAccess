@@ -117,8 +117,10 @@ namespace CWAccess.Tests
         }
 
         /// <summary>An answer that leads to another screen leaves nothing behind: opened again later, the shop starts on its first card.</summary>
-        [Fact]
-        public void AnAnswerThatLeadsElsewhereDoesNotMoveTheFocusLater()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnAnswerThatLeadsElsewhereDoesNotMoveTheFocusLater(bool toTheBoard)
         {
             game.mpPlayer.mbRevealed = true;
             EquipmentBuyScreen screen = Shop(true, false, Item("Item_Laser_Name", "D"));
@@ -127,7 +129,8 @@ namespace CWAccess.Tests
             Assert.True(Navigator.FocusKey("ctl:quit", speak: false));
             Navigator.SetContext(null, announce: false);
             screen.BackFromQuestion();
-            Navigator.SetContext(Picker("Select weapon.", true, Item("Item_Pistol_Name", "G")), announce: false);
+            ScreenContext elsewhere = toTheBoard ? new Board(null) : (ScreenContext)Picker("Select weapon.", true, Item("Item_Pistol_Name", "G"));
+            Navigator.SetContext(elsewhere, announce: false);
             Navigator.SetContext(screen, announce: false);
             Assert.Equal("cardItem_Laser_Name", Navigator.Focused.Key);
         }

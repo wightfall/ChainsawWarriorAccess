@@ -43,6 +43,8 @@ namespace CWAccess.Nav
             watchUntil = 0f;
             if (context == null) return;
             context.OnEnter();
+            // Any screen that opened ends it, the board too; a list over the box does not.
+            if (!(context is InfoPanel)) Screens.GenericScreen.QuestionIsOver();
             Rebuild(keepFocus: false);
             int first = back != null && back.ContextId == context.Id ? back.IndexIn(items) : context.InitialFocus(items);
             index = Mathf.Clamp(first, 0, Mathf.Max(0, items.Count - 1));

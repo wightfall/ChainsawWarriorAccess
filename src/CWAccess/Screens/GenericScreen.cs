@@ -103,8 +103,13 @@ namespace CWAccess.Screens
         public override void OnEnter()
         {
             pendingReturn = ReferenceEquals(questionWasOver, this) ? returnTo : null;
-            questionWasOver = null;
             returnTo = null;
+        }
+
+        /// <summary>A screen opened after the last question box: a screen that opens later was not under it.</summary>
+        internal static void QuestionIsOver()
+        {
+            questionWasOver = null;
         }
 
         public override void OnLeave()

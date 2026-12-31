@@ -290,15 +290,22 @@ namespace CWAccess.Tests
             Assert.Null(ModInstaller.ExtractSetup(zipPath));
         }
 
-        [Fact]
-        public void WritesAndReadsTheModLanguage()
+        /// <summary>Also into a settings file the player made read-only, which stays read-only.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WritesAndReadsTheModLanguage(bool readOnly)
         {
             var inst = new ModInstaller(game);
             Directory.CreateDirectory(inst.ModDir);
-            File.WriteAllText(Path.Combine(inst.ModDir, "CWAccess.ini"), "# comment\nLanguage = auto\nSoundCues = True\n");
+            string ini = Path.Combine(inst.ModDir, "CWAccess.ini");
+            File.WriteAllText(ini, "# comment\nLanguage = auto\nSoundCues = True\n");
+            if (readOnly) File.SetAttributes(ini, FileAttributes.ReadOnly);
             inst.WriteLanguage("th");
             Assert.Equal("th", inst.ReadLanguage());
-            Assert.Contains("SoundCues = True", File.ReadAllText(Path.Combine(inst.ModDir, "CWAccess.ini")));
+            Assert.Contains("SoundCues = True", File.ReadAllText(ini));
+            Assert.Equal(readOnly, (File.GetAttributes(ini) & FileAttributes.ReadOnly) != 0);
+            File.SetAttributes(ini, FileAttributes.Normal);
         }
 
         [Fact]
