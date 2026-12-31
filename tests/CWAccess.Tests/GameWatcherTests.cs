@@ -3,6 +3,7 @@ using System.Linq;
 using CWAccess.Audio;
 using CWAccess.Game;
 using CWAccess.Nav;
+using CWAccess.Patches;
 using Xunit;
 
 namespace CWAccess.Tests
@@ -258,6 +259,86 @@ namespace CWAccess.Tests
             Assert.Equal("Medikit: 1 of 2 uses left. Lost Knife", LastSpoken);
             Assert.Equal(new[] { Cue.ItemLost }, Cues);
             Assert.Equal("Medikit: 1 of 2 uses left. Lost Knife", GameLog.Entries.Last());
+        }
+
+        /// <summary>An electrical item that was scrambled is said when it works again, also one with nothing else to say.</summary>
+        [Fact]
+        public void AScrambledItemIsSaidWhenItWorksAgain()
+        {
+            CGame game = Playing();
+            FakeGame.Texts("Item_Laser_Name", "Laser");
+            WeaponInfo laser = Card("Item_Laser_Name");
+            laser.mpEquipment.Electrical = true;
+            game.Equipment.Add(laser);
+            Step();
+            TakeSpeech();
+            laser.mnRoundsDisabled = 1;
+            Step();
+            Assert.Equal("Laser: scrambled for another 0:30 of game time", LastSpoken);
+            laser.mnRoundsDisabled = 0;
+            Step();
+            Assert.Equal("Laser: works again", LastSpoken);
+            Assert.Equal("Laser: works again", GameLog.Entries.Last());
+            TakeSpeech();
+            Step();
+            Assert.Empty(Spoken);
+        }
+
+        /// <summary>Another language changes how the items are said, not the items: nothing is said or logged for them.</summary>
+        [Fact]
+        public void AnotherLanguageIsNoChangeOfTheEquipment()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "Languages"));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "Languages", "xx.txt"), "# Language: Test\neq_uses = {0}/{1}\n");
+                Loc.Init(dir, "en");
+                CGame game = Playing();
+                FakeGame.Texts("Item_Medikit_Name", "Medikit");
+                game.Equipment.Add(Card("Item_Medikit_Name", 2));
+                Step();
+                TakeSpeech();
+                int logged = GameLog.Entries.Count;
+                Loc.Use("xx");
+                Step();
+                Assert.Empty(Spoken);
+                Assert.Equal(logged, GameLog.Entries.Count);
+                // A real change is still said, in the new language.
+                game.Equipment[0].mnWeaponUses = 1;
+                Step();
+                Assert.Equal("Medikit: 1/2", LastSpoken);
+            }
+            finally
+            {
+                Loc.Init(null, "en");
+                System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>What D and R say of a game is forgotten with it, whether it ended or another one took its place.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheLastRollAndTipAreForgottenWithTheirGame(bool ended)
+        {
+            Playing();
+            Dice.LastRoll = "Dice: 6.";
+            TutorialBoxPatch.Current = "An old tip.";
+            GameWatcher.Tick();
+            Assert.Equal("Dice: 6.", Dice.LastRoll);
+            if (ended)
+            {
+                CGameManager.mpGame = null;
+                GameWatcher.Tick();
+                // The new game may show its first tip before it is looked at: that one stays.
+                Assert.Equal(string.Empty, TutorialBoxPatch.Current);
+                TutorialBoxPatch.Current = "A new tip.";
+            }
+            CGameManager.mpGame = new CGame { mpPlayer = new PlayerStats() };
+            GameWatcher.Tick();
+            Assert.Equal(string.Empty, Dice.LastRoll);
+            Assert.Equal(ended ? "A new tip." : string.Empty, TutorialBoxPatch.Current);
         }
 
         [Fact]

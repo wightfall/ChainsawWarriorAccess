@@ -131,6 +131,7 @@ namespace CWAccess.Nav
             if (before != null && screen.Id == before.Id)
             {
                 Navigator.SetContext(screen, announce: false, back: closed.belowFocus);
+                screen.OnListClosed();
                 Speaker.Queue(Navigator.FocusedText());
                 return;
             }

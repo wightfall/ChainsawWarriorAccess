@@ -166,6 +166,24 @@ namespace CWAccess.Tests
             Assert.Empty(f.Entries);
         }
 
+        /// <summary>
+        /// The mod's word for a kind of enemy (said after a card's name, and in the list of scores to hit) is the word on the
+        /// cards of that kind, as in English: otherwise one enemy has two names ("mutated thing, mutated human").
+        /// </summary>
+        [Theory]
+        [InlineData("Enemy_Zombie_Name", "Zombie")]
+        [InlineData("Enemy_ChaosAgent_Name", "ChaosAgent")]
+        [InlineData("Enemy_TheMeatMachine_Name", "MeatMachine")]
+        [InlineData("Enemy_MutantThing_Name", "Mutant")]
+        [InlineData("Enemy_RatPack_Name", "RatPack")]
+        public void ThaiKindsOfEnemiesAreNamedAsOnTheirCards(string card, string kind)
+        {
+            Dictionary<string, string> own = LanguageFile.Load(TestPaths.Thai).Entries;
+            string name = LanguageFile.Load(Path.Combine(TestPaths.ModSource, "Languages", "game", "th.txt")).Sections["keys"][card];
+            Assert.Contains(own["type_" + kind], name);
+            Assert.Contains(own["hits_" + kind], name);
+        }
+
         /// <summary>When the game has written its template on this computer, every Thai key exists and keeps its %words.</summary>
         [GameTextsFact]
         public void ThaiGameKeysMatchTheGame()
@@ -190,8 +208,224 @@ namespace CWAccess.Tests
     }
 
     [Collection("game table")]
+    public class FilledInPartsTests
+    {
+        /// <summary>
+        /// A part whose name begins another one's (%diceplayerhth, %diceplayerhthroll) fills in only itself, in whatever
+        /// order the two texts name them.
+        /// </summary>
+        [Theory]
+        [InlineData("Your skill %diceplayerhth, roll %diceplayerhthroll.", "Your skill 7, roll 4.")]
+        [InlineData("Roll %diceplayerhthroll, your skill %diceplayerhth.", "Roll 4, your skill 7.")]
+        public void APartNameInsideAnotherIsLeftAlone(string english, string shown)
+        {
+            try
+            {
+                FakeGameTable.Set(new Dictionary<string, string> { ["Announcement_HtHRoll"] = english });
+                GameText.Load(LanguageFile.Parse("[keys]\nAnnouncement_HtHRoll = TH %diceplayerhthroll / %diceplayerhth\n"));
+                Assert.Equal("TH 4 / 7", GameText.Speak(shown));
+            }
+            finally
+            {
+                GameText.Load(new LanguageFile());
+                FakeGameTable.Set(null);
+            }
+        }
+    }
+
+    [Collection("game table")]
     public class LiveReloadTests
     {
+        /// <summary>The editor still holds the file it saved: the texts in use stay, and the next check reads it.</summary>
+        [Fact]
+        public void AFileStillHeldOpenIsReadLaterAndTheLanguageStays()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "xx.txt");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                File.WriteAllText(file, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.False(Loc.WatchFiles(3f));
+                    Assert.Equal("xx", Loc.Code);
+                    Assert.Equal("first", Loc.Get("state_on"));
+                }
+                Assert.True(Loc.WatchFiles(6f));
+                Assert.Equal("second", Loc.Get("state_on"));
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>The same for the file of the game's own texts: held while another file is saved, its translations stay.</summary>
+        [Fact]
+        public void AHeldGameFileKeepsItsTexts()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages", "game"));
+                string file = Path.Combine(dir, "Languages", "xx.txt"), game = Path.Combine(dir, "Languages", "game", "xx.txt");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                File.WriteAllText(game, "[texts]\nAbout = Om\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                Assert.Equal("Om", GameText.Speak("About"));
+                File.WriteAllText(file, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                using (new FileStream(game, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.True(Loc.WatchFiles(3f));
+                    Assert.Equal("second", Loc.Get("state_on"));
+                    Assert.Equal("Om", GameText.Speak("About"));
+                }
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>A held strings.txt keeps its own texts and does not stop the other files: a saved translation is still heard.</summary>
+        [Fact]
+        public void AHeldFileDoesNotStopTheOthers()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "xx.txt"), mine = Path.Combine(dir, "strings.txt");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                File.WriteAllText(mine, "state_off = mine\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                File.WriteAllText(mine, "state_off = mine, newer\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(mine, DateTime.UtcNow.AddSeconds(5));
+                using (new FileStream(mine, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    File.WriteAllText(file, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                    File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                    Assert.True(Loc.WatchFiles(3f));
+                    Assert.Equal("second", Loc.Get("state_on"));
+                    Assert.Equal("mine", Loc.Get("state_off"));
+                    // Nothing new to read while it is held: no reload is said again and again.
+                    Assert.False(Loc.WatchFiles(6f));
+                }
+                Assert.True(Loc.WatchFiles(9f));
+                Assert.Equal("mine, newer", Loc.Get("state_off"));
+                Assert.False(Loc.WatchFiles(12f));
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// An editor that saves by putting a new file in place of the old one: a look at the moment in between changes
+        /// nothing. A file that stays away was deleted, and English is used.
+        /// </summary>
+        [Theory]
+        [InlineData("auto")]
+        [InlineData("th")]
+        public void AFileThatIsReplacedDoesNotLeaveEnglish(string setting)
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "th.txt"), aside = Path.Combine(dir, "new.tmp");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                File.WriteAllText(aside, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(aside, DateTime.UtcNow.AddSeconds(5));
+                Loc.Init(dir, "en");
+                Loc.SystemLanguageOverride = () => "Thai";
+                Loc.Use(setting);
+                File.Delete(file);
+                Assert.False(Loc.WatchFiles(3f));
+                Assert.Equal("first", Loc.Get("state_on"));
+                File.Move(aside, file);
+                Assert.True(Loc.WatchFiles(6f));
+                Assert.Equal("th", Loc.Code);
+                Assert.Equal("second", Loc.Get("state_on"));
+
+                File.Delete(file);
+                Assert.False(Loc.WatchFiles(9f));
+                Assert.True(Loc.WatchFiles(12f));
+                Assert.Equal("en", Loc.Code);
+                Assert.False(Loc.WatchFiles(15f));
+            }
+            finally
+            {
+                Loc.Init(null, "en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// A language file that is held while the game starts, or gone for longer than a save takes: English is spoken only
+        /// until the file is there again, whether the language was chosen by name or by "auto".
+        /// </summary>
+        [Theory]
+        [InlineData("auto", true)]
+        [InlineData("th", true)]
+        [InlineData("auto", false)]
+        [InlineData("th", false)]
+        public void ALanguageWhoseFileComesBackIsSpokenAgain(string setting, bool heldAtTheStart)
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "th.txt"), aside = Path.Combine(dir, "th.tmp");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                Loc.Init(dir, "en");
+                Loc.SystemLanguageOverride = () => "Thai";
+                if (heldAtTheStart)
+                {
+                    using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                        Loc.Use(setting);
+                        Assert.False(Loc.WatchFiles(3f));
+                        Assert.False(Loc.WatchFiles(6f));
+                        Assert.Equal("en", Loc.Code);
+                    }
+                }
+                else
+                {
+                    Loc.Use(setting);
+                    File.Move(file, aside);
+                    Assert.False(Loc.WatchFiles(3f));
+                    Assert.True(Loc.WatchFiles(6f));
+                    Assert.Equal("en", Loc.Code);
+                    Assert.False(Loc.WatchFiles(9f));
+                    File.Move(aside, file);
+                }
+                Assert.True(Loc.WatchFiles(12f));
+                Assert.Equal("th", Loc.Code);
+                Assert.Equal("first", Loc.Get("state_on"));
+                Assert.False(Loc.WatchFiles(15f));
+                // English chosen by the player is not taken back.
+                Loc.Use("en");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                Assert.False(Loc.WatchFiles(18f));
+                Assert.Equal("en", Loc.Code);
+            }
+            finally
+            {
+                Loc.Init(null, "en");
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Fact]
         public void SavingTheLanguageFileReloadsIt()
         {
@@ -201,6 +435,8 @@ namespace CWAccess.Tests
                 Directory.CreateDirectory(Path.Combine(dir, "Languages"));
                 string file = Path.Combine(dir, "Languages", "xx.txt");
                 File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                // The clock of an earlier test may stand anywhere: Init starts the checks afresh.
+                Loc.WatchFiles(90000f);
                 Loc.Init(dir, "xx");
                 Assert.Equal("first", Loc.Get("state_on"));
                 Assert.False(Loc.WatchFiles(10000f));

@@ -43,6 +43,8 @@ namespace CWAccess.Nav
             watchUntil = 0f;
             if (context == null) return;
             context.OnEnter();
+            // Any screen that opened ends it, the board too; a list over the box does not.
+            if (!(context is InfoPanel)) Screens.GenericScreen.QuestionIsOver();
             Rebuild(keepFocus: false);
             int first = back != null && back.ContextId == context.Id ? back.IndexIn(items) : context.InitialFocus(items);
             index = Mathf.Clamp(first, 0, Mathf.Max(0, items.Count - 1));
@@ -280,8 +282,8 @@ namespace CWAccess.Nav
             // If the item still exists and reads differently right after the press (checkbox state, a save
             // slot's name...), say it again so the result is heard.
             nextRefresh = Clock.Now + 0.1f;
-            // Only game controls: the mod's own items say their result themselves.
-            watchUntil = context == before && UnityObj.Alive(f.Go) ? Clock.Now + 0.6f : 0f;
+            // Only game controls: the mod's own items say their result themselves, and so do some game controls.
+            watchUntil = context == before && UnityObj.Alive(f.Go) && !f.SaysItsPress ? Clock.Now + 0.6f : 0f;
         }
 
         /// <summary>Space: the item's toggle if it has one, else the same as Enter.</summary>

@@ -417,7 +417,11 @@ namespace CWAccess.Installer
             Tell(report, () => SetupText.T("ev_uninstalled", "The mod was removed from the game."));
         }
 
-        /// <summary>Writes "Language = code" into the mod's settings file (created when missing).</summary>
+        /// <summary>
+        /// Writes "Language = code" into the mod's settings file (created when missing). A file the player made read-only, to
+        /// keep the settings as they are, gets the language chosen for it here too and stays read-only: the mod is installed
+        /// by then, and restarting as administrator would not help.
+        /// </summary>
         public void WriteLanguage(string code)
         {
             Directory.CreateDirectory(ModDir);
@@ -427,7 +431,10 @@ namespace CWAccess.Installer
             string line = "Language = " + code;
             if (i >= 0) lines[i] = line;
             else lines.Add(line);
+            bool locked = File.Exists(ini) && (File.GetAttributes(ini) & FileAttributes.ReadOnly) != 0;
+            if (locked) File.SetAttributes(ini, File.GetAttributes(ini) & ~FileAttributes.ReadOnly);
             File.WriteAllLines(ini, lines, new UTF8Encoding(false));
+            if (locked) File.SetAttributes(ini, File.GetAttributes(ini) | FileAttributes.ReadOnly);
         }
 
         /// <summary>The mod's Language setting from CWAccess.ini, or null.</summary>
@@ -441,6 +448,12 @@ namespace CWAccess.Installer
                 if (m.Success) return m.Groups[1].Value;
             }
             return null;
+        }
+
+        /// <summary>Whether the installed mod can speak this language: English, or one with a file in CWAccess\Languages.</summary>
+        public bool HasLanguage(string code)
+        {
+            return string.Equals(code, "en", StringComparison.OrdinalIgnoreCase) || (IsLanguageCode(code) && File.Exists(Path.Combine(ModDir, "Languages", code + ".txt")));
         }
 
         /// <summary>

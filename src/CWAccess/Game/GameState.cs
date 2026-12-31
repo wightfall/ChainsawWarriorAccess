@@ -125,7 +125,8 @@ namespace CWAccess.Game
             int i = (int)a;
             if (i < 0 || i >= CGameManager.mActionNameLookup.Length) return a.ToString();
             string variant = ActionVariant(a);
-            string own = (variant != null ? Loc.TryGet("choice_" + a + "_" + variant) : null) ?? Loc.TryGet("choice_" + a);
+            // "action_AT_Ranged = Fire" in the player's strings.txt renames a choice; the mod itself has no such texts.
+            string own = (variant != null ? Loc.TryGet("choice_" + a + "_" + variant) : null) ?? Loc.TryGet("action_" + a) ?? Loc.TryGet("choice_" + a);
             if (own != null) return own;
             string game = Text(CGameManager.mActionNameLookup[i]);
             // A button text missing from the game's table (AT_StatEnd's is): the choice's own name, not silence.

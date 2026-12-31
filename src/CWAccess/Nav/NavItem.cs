@@ -30,6 +30,12 @@ namespace CWAccess.Nav
         /// <summary>The item says its own position (the cards of a card screen: "2 of 7"); no list position is added.</summary>
         public bool OwnPosition;
 
+        /// <summary>
+        /// A game control whose press says its new state itself (the equipment tabs): the item is not read again when its text
+        /// changed with the press.
+        /// </summary>
+        public bool SaysItsPress;
+
         /// <summary>The group the item belongs to, for Page Up / Page Down (null: none).</summary>
         public string Group;
 

@@ -37,6 +37,34 @@ namespace CWAccess.Tests
             Assert.Equal("Back Track", G.ActionName(EActionType.AT_Retrace));
         }
 
+        /// <summary>
+        /// The player's strings.txt renames a choice as the README says ("action_AT_Ranged = Fire"), also one the mod has a
+        /// name of its own for; what a choice does only sometimes ("Face the trap") keeps its name.
+        /// </summary>
+        [Fact]
+        public void ThePlayersStringsFileRenamesAChoice()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "strings.txt"), "action_AT_Ranged = Fire\naction_AT_Melee = Fists\naction_AT_Continue = Onwards\n");
+                CGame game = FakeGame.Start();
+                FakeGame.Texts("PlayerAction_Shoot", "Shoot", "PlayerAction_HtH", "HtH");
+                Loc.Init(dir, "en");
+                Assert.Equal("Fire", G.ActionName(EActionType.AT_Ranged));
+                Assert.Equal("Fists", G.ActionName(EActionType.AT_Melee));
+                Assert.Equal(Loc.Get("choice_AT_EndTurn"), G.ActionName(EActionType.AT_EndTurn));
+                Assert.Equal("Onwards", G.ActionName(EActionType.AT_Continue));
+                game.mpCurrentCard = new StatsTrap { Class = "Trap" };
+                Assert.Equal(Loc.Get("choice_AT_Continue_trap"), G.ActionName(EActionType.AT_Continue));
+            }
+            finally
+            {
+                Loc.Init(null, "en");
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Fact]
         public void GoingOnIsSaidByWhatItMeansNow()
         {

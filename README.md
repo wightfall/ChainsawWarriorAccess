@@ -77,17 +77,19 @@ download the setup from the releases page instead. Setups before 0.3.9 do not ch
 
 #### Command line
 
-`CWAccess-Setup.exe [--quiet] [--force] [--install | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
+`CWAccess-Setup.exe [--quiet] [--force] [--install | --update | --repair | --uninstall] [--game "folder"] [--mod-language code] [--start-game]`
 
 | Option | Also written | What it does |
 |--------|--------------|--------------|
 | `--install` | `/install`, `-install` | Installs or updates at once, without asking first. |
+| `--update` | `/update`, `-update` | As `--install`, but the window looks on GitHub first and installs a newer version from there; when GitHub cannot be reached it installs nothing. The setup uses it when it restarts as administrator during an update. With `--quiet` nothing is looked up. |
+| `--repair` | `/repair`, `-repair` | Only adds the mod's loader to the game again, as after a Steam update; the installed version of the mod stays. The setup uses it when it restarts as administrator to do that. |
 | `--uninstall` | `/uninstall`, `-uninstall` | Opens the setup ready to uninstall and asks first; with `--quiet`, uninstalls without asking and keeps your settings. |
 | `--quiet` | `/quiet`, `-quiet`, `--s`, `/s`, `-s` | No window: installs or updates from the files built into the setup (a setup built without them, such as a developer build, only sets up the loader for the mod files already in the game folder), or uninstalls with `--uninstall`. |
 | `--force` | `/force`, `-force` | With `--quiet`: installs the setup's version even when a newer version of the mod is installed (without it quiet mode stops with exit code 6, as the window asks first). |
 | `--game "folder"` | `/game`, `-game` | The game folder, the one with `CWSteamPC.exe`. Without it the setup looks in its own folder, the folder above it, then Steam's libraries (Steam itself is found wherever it is installed, through the folder it gives in Windows' registry). A folder that is not the game's is never swapped for another copy: the window says so, quiet mode stops with exit code 2. |
-| `--mod-language code` | `/mod-language`, `-mod-language` | The mod's language in the game (`th`, `en`, `auto`), written to `CWAccess.ini`; the window also uses it for itself and ticks "Use this language for the mod in the game". |
-| `--start-game` | `/start-game`, `-start-game` | When the setup finishes, starts the game through Steam and presses Play in its settings window (the window ticks "Start Chainsaw Warrior when setup finishes"). |
+| `--mod-language code` | `/mod-language`, `-mod-language` | The mod's language in the game (`th`, `en`, `auto`), written to `CWAccess.ini`; the window also uses it for itself and ticks the box that gives the mod this language in the game. |
+| `--start-game` | `/start-game`, `-start-game` | When the setup finishes, starts the game through Steam and presses Play in its settings window (the window ticks "Start Chainsaw Warrior after installing"). |
 
 Options are not case-sensitive. Do not end the folder with a backslash: in `"D:\Games\ChainsawWarrior\"` Windows reads
 the last quote as part of the folder.
@@ -253,9 +255,10 @@ screen you are on.
 - **The equipment shop:** Enter or Space buys a card or puts it back. When the game refuses, the mod plays the
   unavailable sound and says why: not enough points, only one gun, only one heavy weapon, 13 cards at most, or special
   cards, which cannot be bought. Left/Right switch between the tabs (Clothing, Devices, Guns, Hand-to-hand, Heavy
-  weapons, Special), and **P** says the points and items left. On Medium and Classic (the "hard" button) difficulty
-  the shop cards are face down, and the mod says only what a sighted player can see; on Medium, the **Buy Reveal (2
-  Points)** button turns them face up.
+  weapons, Special), and **P** says the points and items left. **Show the cards you selected** lists your picks of
+  every kind and says how many there are; a tab goes back to the shop's cards. On Medium and Classic (the "hard"
+  button) difficulty the shop cards are face down, and the mod says only what a sighted player can see; on Medium,
+  the **Buy Reveal (2 Points)** button turns them face up.
 - **A dump:** only the dump's kind of card is offered. Enter or Space takes a card or puts it back, then press
   Continue; Left/Right say that only this kind can be taken, P says the items left.
 - **Choosing one card** (a weapon to shoot with, an item to use, an enemy to fight): Enter chooses at once, Space only

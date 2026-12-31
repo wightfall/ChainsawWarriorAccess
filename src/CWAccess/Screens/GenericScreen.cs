@@ -34,6 +34,10 @@ namespace CWAccess.Screens
         private FocusMark returnTo;
         private FocusMark pendingReturn;
 
+        // The screen the last question box was over, until a screen opens: an answer that leads elsewhere (Yes to Quit) must
+        // not move the focus when this one opens again later.
+        private static GenericScreen questionWasOver;
+
         public GenericScreen(string name, GameObject root)
         {
             this.name = name;
@@ -98,8 +102,14 @@ namespace CWAccess.Screens
 
         public override void OnEnter()
         {
-            pendingReturn = returnTo;
+            pendingReturn = ReferenceEquals(questionWasOver, this) ? returnTo : null;
             returnTo = null;
+        }
+
+        /// <summary>A screen opened after the last question box: a screen that opens later was not under it.</summary>
+        internal static void QuestionIsOver()
+        {
+            questionWasOver = null;
         }
 
         public override void OnLeave()
@@ -117,6 +127,7 @@ namespace CWAccess.Screens
         internal void BackFromQuestion()
         {
             returnTo = leftAt;
+            questionWasOver = this;
         }
 
         public override int InitialFocus(List<NavItem> items)

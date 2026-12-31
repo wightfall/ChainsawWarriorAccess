@@ -59,6 +59,17 @@ namespace CWAccess.Tests
             Assert.Equal(Loc.Get("no_message"), Say(new Board(null), KeyCode.R));
         }
 
+        /// <summary>The board's first item is what R says: no empty "Message:" without a message box, and then the tip on screen.</summary>
+        [Fact]
+        public void TheMessageItemIsNeverEmpty()
+        {
+            FakeGame.Start();
+            NavItem message = new Board(null).Build().Single(i => i.Key == "message");
+            Assert.Equal(Loc.Get("no_message"), message.Speak());
+            TutorialBoxPatch.Current = "Press F to turn over the card.";
+            Assert.Equal(Loc.Get("item_message", "Press F to turn over the card."), message.Speak());
+        }
+
         [Theory]
         [InlineData(KeyCode.F)]
         [InlineData(KeyCode.S)]

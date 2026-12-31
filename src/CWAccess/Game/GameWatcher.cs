@@ -18,6 +18,20 @@ namespace CWAccess.Game
             public bool SkillKnown;
         }
 
+        /// <summary>
+        /// What can change on an item: the numbers behind CardText.State. Its text would also change with the language.
+        /// </summary>
+        private struct ItemState
+        {
+            public int Uses, Clips, Disabled;
+            public bool Cats;
+
+            public bool Same(ItemState other)
+            {
+                return Uses == other.Uses && Clips == other.Clips && Disabled == other.Disabled && Cats == other.Cats;
+            }
+        }
+
         /// <summary>Night falls when 30 minutes are left: 60 of the game's 30-second ticks.</summary>
         private const int NightTicks = 60;
 
@@ -31,22 +45,30 @@ namespace CWAccess.Game
         private const float SlowCheckEvery = 0.15f;
 
         private static float nextSlowCheck;
-        private static Dictionary<WeaponInfo, string> lastEquipment = new Dictionary<WeaponInfo, string>();
+        private static Dictionary<WeaponInfo, ItemState> lastEquipment = new Dictionary<WeaponInfo, ItemState>();
         private static long lastActions;
+
+        // The choices changed while one of the mod's lists was open: the board says them once the list is closed.
+        private static bool actionsWaiting;
         private static EGameState lastState = EGameState.GS_None;
 
         /// <summary>The board has just said the choices itself: do not say them again.</summary>
         public static void MarkActionsAnnounced()
         {
             lastActions = ActionsSignature();
+            actionsWaiting = false;
         }
 
+        /// <summary>Stops watching a game. What D and R would still say of it goes too: it is not of the next game.</summary>
         public static void Reset()
         {
             watchedGame = null;
             last = null;
             lastEquipment.Clear();
             lastActions = 0;
+            actionsWaiting = false;
+            Patches.Dice.LastRoll = string.Empty;
+            Patches.TutorialBoxPatch.Current = string.Empty;
         }
 
         /// <summary>Tests: no game watched, nothing remembered.</summary>
@@ -80,6 +102,8 @@ namespace CWAccess.Game
             CGame game = G.Game;
             if (game != watchedGame)
             {
+                // Another game took the place of the one watched (a save loaded during a game).
+                if (watchedGame != null) Reset();
                 watchedGame = game;
                 last = Take(game, new Snapshot());
                 lastEquipment = EquipmentState(game);
@@ -235,16 +259,36 @@ namespace CWAccess.Game
             return v > 0 ? "+" + v : v.ToString();
         }
 
-        private static Dictionary<WeaponInfo, string> EquipmentState(CGame g)
+        private static Dictionary<WeaponInfo, ItemState> EquipmentState(CGame g)
         {
-            var d = new Dictionary<WeaponInfo, string>();
-            foreach (WeaponInfo w in g.Equipment) d[w] = string.Join(", ", new List<string>(CardText.State(w)).ToArray());
+            var d = new Dictionary<WeaponInfo, ItemState>();
+            foreach (WeaponInfo w in g.Equipment)
+            {
+                // Only what CardText.State says: a number an item does not use is no change.
+                StatsEquipmentBase e = w.mpEquipment;
+                d[w] = new ItemState
+                {
+                    Uses = e.Uses > 0 ? w.mnWeaponUses : 0,
+                    Clips = w.mnClips > 0 ? w.mnClips : 0,
+                    Cats = e.CATS && w.mbCats,
+                    Disabled = e.Electrical && w.mnRoundsDisabled > 0 ? w.mnRoundsDisabled : 0,
+                };
+            }
             return d;
+        }
+
+        /// <summary>An item's state after a change; one that was scrambled and no longer is "works again".</summary>
+        private static string ChangedState(WeaponInfo w, ItemState before, ItemState now)
+        {
+            var parts = new List<string>();
+            if (before.Disabled > 0 && now.Disabled == 0) parts.Add(Loc.Get("eq_works_again"));
+            parts.AddRange(CardText.State(w));
+            return string.Join(", ", parts.ToArray());
         }
 
         private static void SayEquipmentChanges(CGame g)
         {
-            Dictionary<WeaponInfo, string> now = EquipmentState(g);
+            Dictionary<WeaponInfo, ItemState> now = EquipmentState(g);
             var parts = new List<string>();
             // Gains and losses count cards of each kind, so a second copy of a card is a gain too, while the new
             // objects a loaded game makes for the same cards are not.
@@ -257,12 +301,11 @@ namespace CWAccess.Game
                 CuePlayer.Play(Cue.ItemGained);
                 parts.Add(Loc.Get("eq_gained", G.Text(e.Name)));
             }
-            foreach (KeyValuePair<WeaponInfo, string> kv in now)
+            foreach (KeyValuePair<WeaponInfo, ItemState> kv in now)
             {
-                if (lastEquipment.TryGetValue(kv.Key, out string before) && before != kv.Value && kv.Value.Length > 0)
-                {
-                    parts.Add(G.Text(kv.Key.mpEquipment.Name) + ": " + kv.Value);
-                }
+                if (!lastEquipment.TryGetValue(kv.Key, out ItemState before) || before.Same(kv.Value)) continue;
+                string state = ChangedState(kv.Key, before, kv.Value);
+                if (state.Length > 0) parts.Add(G.Text(kv.Key.mpEquipment.Name) + ": " + state);
             }
             foreach (StatsEquipmentBase e in Changes.Added(cardsNow, cardsBefore))
             {
@@ -291,9 +334,17 @@ namespace CWAccess.Game
         private static void SayActions()
         {
             long key = ActionsSignature();
-            if (key == lastActions) return;
+            bool changed = key != lastActions;
             lastActions = key;
-            if (key == 0) return;
+            // Under one of the mod's lists they wait: closing a list over the board does not say them.
+            if (Nav.Navigator.Context is Nav.InfoPanel)
+            {
+                actionsWaiting |= changed;
+                return;
+            }
+            changed |= actionsWaiting;
+            actionsWaiting = false;
+            if (!changed || key == 0) return;
             // On other screens the board says the choices when it comes back.
             if (!(Nav.Navigator.Context is Board)) return;
             Board.OnActionsChanged();

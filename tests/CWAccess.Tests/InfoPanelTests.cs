@@ -130,6 +130,69 @@ namespace CWAccess.Tests
             Assert.Same(board, Navigator.Context);
         }
 
+        /// <summary>Choices that come while a list covers the board are said once the list is closed, and only once.</summary>
+        [Fact]
+        public void ChoicesThatComeUnderAListAreSaidWhenItCloses()
+        {
+            CGame game = FakeGame.Start();
+            game.meGameState = EGameState.GS_PreAction;
+            FakeGame.Texts("PlayerAction_Wait", "Wait", "PlayerAction_Escape", "Escape");
+            CUIScreen hud = FakeGame.Hud(Unity, EActionType.AT_Wait);
+            Navigator.SetContext(new Board(null), announce: false);
+            GameWatcher.Tick();
+            Press(KeyCode.L);
+            FakeGame.Actions(hud, EActionType.AT_Escape);
+            TakeSpeech();
+            Wait(0.2f);
+            GameWatcher.Tick();
+            Assert.Empty(Spoken);
+            // The list is closed over the board: ScreenTracker finds no screen here, so it goes back to the board under it.
+            Press(KeyCode.Escape);
+            Assert.IsType<Board>(Navigator.Context);
+            TakeSpeech();
+            Wait(0.2f);
+            GameWatcher.Tick();
+            Assert.Equal(new[] { Board.ActionsSummary() }, Spoken);
+            Assert.Equal(new[] { Cue.Choices }, Cues);
+            TakeSpeech();
+            Wait(0.2f);
+            GameWatcher.Tick();
+            Assert.Empty(Spoken);
+        }
+
+        /// <summary>
+        /// A new card that is dealt while a list covers the board: once the list is closed the player hears how to turn it
+        /// over, from the hint, or from the item in focus when that is the card.
+        /// </summary>
+        [Theory]
+        [InlineData("status", true)]
+        [InlineData("turn", false)]
+        public void ACardDealtUnderAListIsHintedWhenItCloses(string focus, bool hint)
+        {
+            CGame game = FakeGame.Start();
+            FakeGame.Hud(Unity);
+            game.mpHouseCard = Unity.Add<HouseCard>(Unity.Object("Card"));
+            game.meGameState = EGameState.GS_PreAction;
+            var board = new Board(null);
+            Navigator.SetContext(board, announce: false);
+            Assert.True(Navigator.FocusKey(focus, speak: false));
+            game.meGameState = EGameState.GS_Responce;
+            Navigator.Tick();
+            Wait(2f);
+            Press(KeyCode.L);
+            game.meGameState = EGameState.GS_PreAction;
+            Wait(2f);
+            Navigator.Tick();
+            TakeSpeech();
+            Press(KeyCode.Escape);
+            Assert.Same(board, Navigator.Context);
+            Wait(0.1f);
+            Navigator.Tick();
+            Assert.Equal(hint, Spoken.Contains(Loc.Get("hint_turn_card")));
+            Assert.Equal(!hint, Spoken.Any(s => s.StartsWith("Turn over the card")));
+            Assert.Equal("turn", Navigator.Focused.Key);
+        }
+
         [Fact]
         public void ShiftF1AndF2CloseTheirOwnLists()
         {

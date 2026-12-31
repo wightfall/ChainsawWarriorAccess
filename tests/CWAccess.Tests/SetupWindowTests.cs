@@ -30,14 +30,14 @@ namespace CWAccess.Tests
         {
             private readonly string game;
 
-            public Window(string language = "en")
+            public Window(string language = "en", string modLanguage = null)
             {
                 game = TestPaths.NewTempDir();
                 string langs = Path.Combine(game, ModInstaller.ModFolder, "Languages");
                 Directory.CreateDirectory(langs);
                 File.Copy(TestPaths.Thai, Path.Combine(langs, "th.txt"));
                 Assert.True(SetupText.Use(game, language));
-                Form = new MainForm(new Options());
+                Form = new MainForm(new Options { ModLanguage = modLanguage });
                 Events.Announcer = null;
             }
 
@@ -78,6 +78,75 @@ namespace CWAccess.Tests
             MethodInfo m = control.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { e.GetType() }, null);
             Assert.NotNull(m);
             m.Invoke(control, new object[] { e });
+        }
+
+        /// <summary>
+        /// --mod-language gives the mod exactly that setting ("auto" too, or a language the setup has no file for) until the
+        /// player chooses a language in the window; what cannot be a language is not written.
+        /// </summary>
+        [Fact]
+        public void TheModGetsTheLanguageGivenOnTheCommandLine()
+        {
+            foreach (string given in new[] { "auto", "de", "th" })
+            {
+                using (var w = new Window("en", given))
+                {
+                    Assert.True(((CheckBox)w["useLanguageCheck"]).Checked);
+                    Assert.Equal(given, w.Form.ModLanguage);
+                }
+            }
+            using (var w = new Window("en", "auto"))
+            {
+                Raise(w["useLanguageCheck"], "OnClick", EventArgs.Empty);
+                Assert.Equal("en", w.Form.ModLanguage);
+            }
+            // A language chosen in the box takes the place of the one given.
+            using (var w = new Window("th", "de"))
+            {
+                w.OfferLanguages();
+                w.LanguageBox.SelectedIndex = 0;
+                Raise(w.LanguageBox, "OnKeyDown", new KeyEventArgs(Keys.Enter));
+                Assert.Equal("en", w.Form.ModLanguage);
+            }
+            using (var w = new Window("th", "not a code!")) Assert.Equal("th", w.Form.ModLanguage);
+            using (var w = new Window("th")) Assert.Equal("th", w.Form.ModLanguage);
+        }
+
+        /// <summary>
+        /// The box and the events name the language the mod will really speak: the one given on the command line, English
+        /// when it has no file, and the setup's own once the player presses the box.
+        /// </summary>
+        [Fact]
+        public void TheWindowNamesTheLanguageTheModWillSpeak()
+        {
+            string game = TestPaths.NewTempDir();
+            try
+            {
+                string langs = Path.Combine(game, ModInstaller.ModFolder, "Languages");
+                Directory.CreateDirectory(langs);
+                File.Copy(TestPaths.Thai, Path.Combine(langs, "th.txt"));
+                var installed = new ModInstaller(game);
+                using (var w = new Window("en", "de"))
+                {
+                    Control box = w["useLanguageCheck"];
+                    Assert.Equal("Use the language given at the start, de, for the &mod in the game", box.Text);
+                    Assert.Equal("The mod has no language file named de, so it will speak English in the game until there is one.", w.Form.ModLanguageText(installed));
+                    Raise(box, "OnClick", EventArgs.Empty);
+                    Assert.Equal("Use the setup language for the &mod in the game", box.Text);
+                    Assert.Equal("The mod will speak en in the game.", w.Form.ModLanguageText(installed));
+                }
+                using (var w = new Window("en", "th"))
+                {
+                    w.OfferLanguages();
+                    Assert.Equal("The mod will speak ไทย (Thai) in the game.", w.Form.ModLanguageText(installed));
+                }
+                using (var w = new Window("th", "th")) Assert.Equal(SetupText.T("use_language", null), w["useLanguageCheck"].Text);
+                using (var w = new Window("en", "auto")) Assert.StartsWith("In the game the mod will use the language of Windows", w.Form.ModLanguageText(installed));
+            }
+            finally
+            {
+                Directory.Delete(game, true);
+            }
         }
 
         /// <summary>Tab goes from the language box down through the check boxes and the events to the buttons, row by row.</summary>

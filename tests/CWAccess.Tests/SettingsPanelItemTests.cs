@@ -304,6 +304,32 @@ namespace CWAccess.Tests
         }
 
         /// <summary>
+        /// A language file that another program holds does not hide the languages after it: the language in use stays in the
+        /// list under its name, and Right goes on from it. One that was never read is only left out.
+        /// </summary>
+        [Fact]
+        public void AHeldLanguageFileDoesNotHideTheOthers()
+        {
+            InTempIni(ini =>
+            {
+                string dir = Path.GetDirectoryName(ini), langs = Path.Combine(dir, "Languages");
+                Directory.CreateDirectory(langs);
+                foreach (string code in new[] { "aa", "bb", "cc" }) File.WriteAllText(Path.Combine(langs, code + ".txt"), "# Language: Name " + code + "\n", Encoding.UTF8);
+                Settings.Language.Value = "bb";
+                Loc.Init(dir, "bb");
+                using (new FileStream(Path.Combine(langs, "aa.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                using (new FileStream(Path.Combine(langs, "bb.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.Equal(new[] { "Name bb", "Name cc" }, Loc.Available().Select(c => c.Name).Where(n => n != "English").OrderBy(n => n, StringComparer.Ordinal));
+                    List<string> after = Loc.Available().Select(c => c.Code).SkipWhile(c => c != "bb").Skip(1).ToList();
+                    Item("language").Adjust(1);
+                    Assert.Equal(after.Count > 0 ? after[0] : "auto", Settings.Language.Value);
+                }
+                Loc.Init(null, "en");
+            });
+        }
+
+        /// <summary>
         /// The language goes through automatic, English and each language file (not the template), both ways; the
         /// change is heard at once and saved.
         /// </summary>

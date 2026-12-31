@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using CWAccess.Audio;
+using CWAccess.Game;
 using CWAccess.Nav;
+using CWAccess.Patches;
 using CWAccess.Screens;
 using UnityEngine;
 using Xunit;
@@ -114,6 +116,25 @@ namespace CWAccess.Tests
             Assert.Equal("cardItem_Laser_Name", Navigator.Focused.Key);
         }
 
+        /// <summary>An answer that leads to another screen leaves nothing behind: opened again later, the shop starts on its first card.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnAnswerThatLeadsElsewhereDoesNotMoveTheFocusLater(bool toTheBoard)
+        {
+            game.mpPlayer.mbRevealed = true;
+            EquipmentBuyScreen screen = Shop(true, false, Item("Item_Laser_Name", "D"));
+            screen.ButtonsForTests = () => new List<NavItem> { NavItem.Button("ctl:quit", () => "Quit, button", () => { }) };
+            Navigator.SetContext(screen, announce: false);
+            Assert.True(Navigator.FocusKey("ctl:quit", speak: false));
+            Navigator.SetContext(null, announce: false);
+            screen.BackFromQuestion();
+            ScreenContext elsewhere = toTheBoard ? new Board(null) : (ScreenContext)Picker("Select weapon.", true, Item("Item_Pistol_Name", "G"));
+            Navigator.SetContext(elsewhere, announce: false);
+            Navigator.SetContext(screen, announce: false);
+            Assert.Equal("cardItem_Laser_Name", Navigator.Focused.Key);
+        }
+
         /// <summary>A card the player cannot afford: the Unavailable cue and the reason; nothing is selected.</summary>
         [Fact]
         public void ACardTooDearIsRefusedWithTheReason()
@@ -219,6 +240,45 @@ namespace CWAccess.Tests
             Assert.DoesNotContain(Loc.Get("keys_tabs"), lines);
         }
 
+        /// <summary>
+        /// "Show the cards you selected" swaps the shop's cards: the Enter key on it says the new list once, also when every
+        /// card in it is of the tab's own kind or there is none. A tab pressed after it is said as a tab again.
+        /// </summary>
+        [Theory]
+        [InlineData("Item_Laser_Name", "D")]
+        [InlineData("Item_Pistol_Name", "G")]
+        [InlineData(null, null)]
+        public void TheSelectedCardsButtonSaysItsList(string name, string code)
+        {
+            game.mpPlayer.mbRevealed = true;
+            StatsEquipmentBase laser = Item("Item_Laser_Name", "D"), rope = Item("Item_Rope_Name", "D");
+            EquipmentBuyScreen screen = Shop(true, false, laser, rope);
+            if (name != null) shop.mlSelectedCards.Add(name == "Item_Laser_Name" ? laser : Item(name, code));
+            GameObject button = Unity.Object("Button_Select", Unity.Object("Holder"));
+            Unity.OnClick(button, () => shop.mlEquipmentCards = new List<StatsEquipmentBase>(shop.mlSelectedCards));
+            Unity.OnClick(radios[1], () => shop.mlEquipmentCards = new List<StatsEquipmentBase> { laser, rope });
+            screen.ButtonsForTests = () => new List<NavItem>
+            {
+                new NavItem { Key = "ctl:select", Go = button, Text = () => "Show the cards you selected, button", Activate = () => ClickPatches.Click(button) },
+            };
+            Navigator.SetContext(screen, announce: false);
+            Assert.True(Navigator.FocusKey("ctl:select", speak: false));
+            TakeSpeech();
+            AccessController.InjectKey(KeyCode.Return, false, false);
+            for (int i = 0; i < 10; i++)
+            {
+                Wait(0.1f);
+                Navigator.Tick();
+            }
+            string list = Loc.Get("cards_selected_list");
+            Assert.Equal(name != null ? Loc.Get("cards_in_category_one", list) : Loc.Get("cards_in_category", list, 0), Assert.Single(Spoken));
+            Assert.Equal("ctl:select", Navigator.Focused.Key);
+
+            TakeSpeech();
+            Navigator.Items.Single(i => i.Key == "tabD").Activate();
+            Assert.EndsWith(Loc.Get("cards_in_category", CardText.CategoryName("D"), 2), LastSpoken);
+        }
+
         // ---------------- The picker of your own cards ----------------
 
         private CEquipmentSelectionScreen picker;
@@ -320,6 +380,34 @@ namespace CWAccess.Tests
             Assert.Contains("Pistol", LastSpoken);
         }
 
+        /// <summary>
+        /// The same change while one of the mod's lists is open over the cards: the question is said when the list closes,
+        /// and only when it changed.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AQuestionThatCameUnderAListIsSaidWhenItCloses(bool changes)
+        {
+            game.meGameState = EGameState.GS_Item;
+            Navigator.SetContext(Picker("Select item.", true, Item("Item_Laser_Name", "D"), Item("Item_Rope_Name", "D")), announce: false);
+            Navigator.Move(1);
+            AccessController.InjectKey(KeyCode.F2, false, false);
+            Navigator.Tick();
+            if (changes)
+            {
+                game.meGameState = EGameState.GS_AttachCATS;
+                FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(Item("Item_Pistol_Name", "G")) });
+            }
+            TakeSpeech();
+            AccessController.InjectKey(KeyCode.Escape, false, false);
+            Navigator.Tick();
+            Assert.Equal(Loc.Get("panel_closed"), Spoken[0]);
+            Assert.Contains(changes ? "Pistol" : "Rope", LastSpoken);
+            Assert.Equal(changes ? 3 : 2, Spoken.Count);
+            if (changes) Assert.StartsWith("Select Gun to attach C.A.T.S to.", Spoken[1]);
+        }
+
         /// <summary>The tabs of your own cards say no cost; Right goes to the first tab when every kind is shown.</summary>
         [Fact]
         public void YourOwnCardsTabsHaveNoCostAndSwitchWithTheArrows()
@@ -330,6 +418,69 @@ namespace CWAccess.Tests
             Assert.True(Navigator.Context.HandleKey(KeyCode.RightArrow, false, false));
             Assert.Same(pickTabs[0], Unity.Clicked.Single());
             Assert.Contains(Loc.Get("keys_tabs"), Navigator.Context.HelpLines(Navigator.Items));
+        }
+
+        /// <summary>
+        /// The cards of another tab are said by the switch, with the arrows or with Enter on a tab, and not a second time as
+        /// cards the game changed; a change by the game after it still is.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SwitchingTabsOnYourOwnCardsIsSaidOnce(bool withArrow)
+        {
+            game.meGameState = EGameState.GS_LoseEquipment;
+            EquipmentPickScreen screen = Picker("Select an Item to discard.", false, Item("Item_Laser_Name", "D"));
+            for (int i = 0; i < 6; i++)
+            {
+                Unity.OnClick(pickTabs[i], () =>
+                {
+                    FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(Item("Item_Pistol_Name", "G")) });
+                    FakeGame.SetField(picker, "mlAllowedCodes", new List<string> { "G" });
+                });
+            }
+            Navigator.SetContext(screen, announce: false);
+            TakeSpeech();
+            if (withArrow) Assert.True(screen.HandleKey(KeyCode.RightArrow, false, false));
+            else Navigator.Items.Single(i => i.Key == "tabG").Activate();
+            Assert.Contains("Gun", Assert.Single(Spoken));
+            TakeSpeech();
+            screen.Tick();
+            Assert.Empty(Spoken);
+            FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(Item("Item_Laser_Name", "D")) });
+            screen.Tick();
+            Assert.Contains("Laser", LastSpoken);
+        }
+
+        /// <summary>
+        /// The Enter key on a tab, in the shop and on your own cards: the press says the tab and its cards, and the tab is
+        /// not read again because it now ends in "current". Pressed through the keyboard, with the frames after it.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheEnterKeyOnATabSaysItOnce(bool inShop)
+        {
+            StatsEquipmentBase laser = Item("Item_Laser_Name", "D"), pistol = Item("Item_Pistol_Name", "G");
+            ScreenContext screen = inShop ? (ScreenContext)Shop(true, false, laser) : Picker("Select an Item to discard.", false, laser);
+            // The shop's tabs are in the order of the game's codes, C D G H W S, as the picker's are.
+            Unity.OnClick(inShop ? radios[2] : pickTabs[2], () =>
+            {
+                if (inShop) shop.mlEquipmentCards = new List<StatsEquipmentBase> { pistol };
+                else FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(pistol) });
+                FakeGame.SetField(inShop ? (object)shop : picker, "mlAllowedCodes", new List<string> { "G" });
+            });
+            Navigator.SetContext(screen, announce: false);
+            Assert.True(Navigator.FocusKey("tabG", speak: false));
+            TakeSpeech();
+            AccessController.InjectKey(KeyCode.Return, false, false);
+            for (int i = 0; i < 10; i++)
+            {
+                Wait(0.1f);
+                Navigator.Tick();
+            }
+            Assert.Contains("Gun", Assert.Single(Spoken));
+            Assert.EndsWith(Loc.Get("tab_current"), Navigator.Focused.Speak());
         }
 
         /// <summary>Where the game allows no tabs, the arrows are not taken and F1 does not name them.</summary>

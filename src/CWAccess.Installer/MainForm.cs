@@ -48,6 +48,10 @@ namespace CWAccess.Installer
         private bool filling;
         private InstallStage stage;
 
+        // The language given with --mod-language ("auto" too), for the mod in the game; null once the player chooses one
+        // in the window, and when none (or no language code) was given: then the mod gets the setup's language.
+        private string givenLanguage;
+
         public static Version OwnVersion => Versions.Normalize(Assembly.GetExecutingAssembly().GetName().Version);
 
         public static bool HasPayload => Assembly.GetExecutingAssembly().GetManifestResourceInfo("payload.zip") != null;
@@ -75,6 +79,14 @@ namespace CWAccess.Installer
             useLanguageCheck.SetBounds(12, 50, 656, 28);
             useLanguageCheck.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             useLanguageCheck.Checked = options.ModLanguage != null;
+            givenLanguage = ModInstaller.IsLanguageCode(options.ModLanguage) ? options.ModLanguage : null;
+            // Pressed by the player it means the setup's language, and says so again.
+            useLanguageCheck.Click += (s, e) =>
+            {
+                if (givenLanguage == null) return;
+                givenLanguage = null;
+                ApplyTexts();
+            };
             startGameCheck.SetBounds(12, 80, 656, 28);
             startGameCheck.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             startGameCheck.Checked = options.StartGame;
@@ -150,7 +162,9 @@ namespace CWAccess.Installer
             languageBox.AccessibleName = SetupText.T("language", "Setup language");
             languageBox.AccessibleDescription = SetupText.T("language_desc", "Choose a language with the arrow keys, then press Enter to switch the setup to it.");
             // The check boxes act only when the mod is installed or updated; their descriptions say so.
-            useLanguageCheck.Text = SetupText.T("use_language", "Use the setup language for the &mod in the game");
+            useLanguageCheck.Text = string.Equals(ModLanguage, SetupText.Current, StringComparison.OrdinalIgnoreCase)
+                ? SetupText.T("use_language", "Use the setup language for the &mod in the game")
+                : SetupText.F("use_given_language", "Use the language given at the start, {0}, for the &mod in the game", ModLanguage);
             useLanguageCheck.AccessibleDescription = SetupText.T("use_language_desc", "Set when you install or update. F2 in the game changes it later.");
             startGameCheck.Text = SetupText.T("start_check", "&Start Chainsaw Warrior after installing");
             startGameCheck.AccessibleDescription = SetupText.T("start_check_desc", "After installing, the setup closes, starts the game through Steam and presses Play in its settings window.");
@@ -192,6 +206,20 @@ namespace CWAccess.Installer
             checkButton.Enabled = folderButton.Enabled = !busy;
         }
 
+        /// <summary>The Language setting an install writes for the mod: the one given with --mod-language, else the setup's.</summary>
+        public string ModLanguage => givenLanguage ?? SetupText.Current;
+
+        /// <summary>What the installed mod will speak in the game with that setting, as the events say it.</summary>
+        public string ModLanguageText(ModInstaller installed)
+        {
+            if (string.Equals(ModLanguage, "auto", StringComparison.OrdinalIgnoreCase))
+                return SetupText.T("ev_mod_language_auto", "In the game the mod will use the language of Windows, or English when it has no file for that language.");
+            if (!installed.HasLanguage(ModLanguage))
+                return SetupText.F("ev_mod_language_missing", "The mod has no language file named {0}, so it will speak English in the game until there is one.", ModLanguage);
+            // The language's name, which the box may not show while another one is only chosen in it.
+            return SetupText.F("ev_mod_language", "The mod will speak {0} in the game.", (object)ChoiceOf(ModLanguage) ?? ModLanguage);
+        }
+
         private ModInstaller Installer => gameDir != null ? new ModInstaller(gameDir) : null;
 
         private void FillLanguages()
@@ -222,9 +250,14 @@ namespace CWAccess.Installer
 
         private SetupText.Choice CurrentChoice()
         {
+            return ChoiceOf(SetupText.Current);
+        }
+
+        private SetupText.Choice ChoiceOf(string code)
+        {
             foreach (object o in languageBox.Items)
             {
-                if (o is SetupText.Choice c && string.Equals(c.Code, SetupText.Current, StringComparison.OrdinalIgnoreCase)) return c;
+                if (o is SetupText.Choice c && string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase)) return c;
             }
             return null;
         }
@@ -266,6 +299,7 @@ namespace CWAccess.Installer
                 }
                 return;
             }
+            givenLanguage = null;
             ApplyTexts();
             SetupLog.CheckLanguage(gameDir, c.Code);
             Event(SetupText.F("ev_language", "Setup language: {0}.", c.Name));
@@ -302,7 +336,15 @@ namespace CWAccess.Installer
                 }
                 if (options.InstallNow)
                 {
+                    if (options.Update && !await FindUpdateAsync()) return;
                     await InstallAsync();
+                    return;
+                }
+                if (options.Repair && gameDir != null)
+                {
+                    // --repair, after the restart as administrator: the question was answered before it.
+                    if (!await SetUpAgainAsync()) return;
+                    await CheckOnlineAsync(interactive: false);
                     return;
                 }
                 LoaderState state = gameDir != null ? Installer.CheckLoader() : LoaderState.Off;
@@ -313,20 +355,7 @@ namespace CWAccess.Installer
                     // so only the loader is set up again (a full install could replace a newer mod with this setup's one).
                     if (MessageBox.Show(this, SetupText.T("ask_set_up_again", "Chainsaw Warrior no longer starts Chainsaw Warrior Access (Steam updates and Verify integrity of game files remove the mod's loader). Set the mod up again now? Your settings are kept."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     {
-                        ModInstaller inst = Installer;
-                        SetBusy(true);
-                        try
-                        {
-                            await Task.Run(() => inst.SetUpLoader(Event));
-                            SetBusy(false);
-                            Event(SetupText.T("ev_set_up_again", "Chainsaw Warrior Access is set up again. Start the game as usual."));
-                        }
-                        catch (Exception ex)
-                        {
-                            SetBusy(false);
-                            Event(SetupText.F("err_set_up_again", "Could not set the mod up again: {0}", ex.Message));
-                            if (ex is UnauthorizedAccessException) OfferElevation();
-                        }
+                        if (!await SetUpAgainAsync()) return;
                     }
                     else
                     {
@@ -340,6 +369,29 @@ namespace CWAccess.Installer
                 // This runs from the window's Shown event, where an error would end the setup with Windows' error box.
                 SetupLog.Write("Start: " + ex);
                 Event(SetupText.F("err_start", "Something went wrong while starting: {0}", ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Puts the loader back for the installed mod and says how it went. False when the setup was restarted as
+        /// administrator to do it: this window is closing then.
+        /// </summary>
+        private async Task<bool> SetUpAgainAsync()
+        {
+            ModInstaller inst = Installer;
+            SetBusy(true);
+            try
+            {
+                await Task.Run(() => inst.SetUpLoader(Event));
+                SetBusy(false);
+                Event(SetupText.T("ev_set_up_again", "Chainsaw Warrior Access is set up again. Start the game as usual."));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                SetBusy(false);
+                Event(SetupText.F("err_set_up_again", "Could not set the mod up again: {0}", ex.Message));
+                return !(ex is UnauthorizedAccessException && OfferElevation(Options.ForRepair(gameDir, ChosenModLanguage, startGameCheck.Checked)));
             }
         }
 
@@ -382,7 +434,20 @@ namespace CWAccess.Installer
 
         // ------------------------------------------------------------------ update check
 
-        private async Task CheckOnlineAsync(bool interactive)
+        /// <summary>
+        /// --update, after the restart as administrator: looks up the newest version again, so InstallAsync installs that
+        /// one and not the older one built into this setup. False when it cannot be found: then nothing is installed.
+        /// </summary>
+        private async Task<bool> FindUpdateAsync()
+        {
+            await LookUpLatestAsync();
+            if (latest != null) return true;
+            if (gameDir != null) Declined(Installer.InstalledVersion);
+            return false;
+        }
+
+        /// <summary>Asks GitHub for the newest version (latest; null when there is none or it cannot be reached) and says it.</summary>
+        private async Task LookUpLatestAsync()
         {
             SetBusy(true);
             Event(SetupText.T("ev_checking", "Checking GitHub for updates..."));
@@ -403,6 +468,11 @@ namespace CWAccess.Installer
                 Event(SetupText.F("ev_offline", "Could not reach GitHub: {0}", ex.Message));
             }
             SetBusy(false);
+        }
+
+        private async Task CheckOnlineAsync(bool interactive)
+        {
+            await LookUpLatestAsync();
             if (gameDir == null) return;
             Version installed = Installer.InstalledVersion;
             Version best = Versions.IsNewer(OwnVersion, installed) && HasPayload ? OwnVersion : installed;
@@ -452,6 +522,9 @@ namespace CWAccess.Installer
 
         // ------------------------------------------------------------------ install
 
+        /// <summary>Whether an install downloads the mod: a newer version is on GitHub, or this setup contains none.</summary>
+        private bool InstallsFromGitHub => !HasPayload || (latest != null && Versions.IsNewer(latest.Version, OwnVersion));
+
         private async Task InstallAsync()
         {
             if (gameDir == null || busy) return;
@@ -468,7 +541,7 @@ namespace CWAccess.Installer
                 Stream package;
                 Version version;
                 Version installed = inst.InstalledVersion;
-                bool online = !HasPayload || (latest != null && Versions.IsNewer(latest.Version, OwnVersion));
+                bool online = InstallsFromGitHub;
                 if (online)
                 {
                     if (latest == null) latest = await github.GetLatestAsync();
@@ -550,9 +623,8 @@ namespace CWAccess.Installer
                 Event(SetupText.F("ev_updater", "The setup was copied to {0}. Run it any time to check for updates.", updater));
                 if (useLanguageCheck.Checked)
                 {
-                    inst.WriteLanguage(SetupText.Current);
-                    // The language in use, which the box may not show while another one is only chosen in it.
-                    Event(SetupText.F("ev_mod_language", "The mod will speak {0} in the game.", (object)CurrentChoice() ?? SetupText.Current));
+                    inst.WriteLanguage(ModLanguage);
+                    Event(ModLanguageText(inst));
                 }
                 Event(SetupText.F("ev_done", "Chainsaw Warrior Access {0} is installed.", Versions.Show(version)));
                 SetBusy(false);
@@ -568,7 +640,7 @@ namespace CWAccess.Installer
             {
                 SetBusy(false);
                 Event(SetupText.T("err_access", "Windows did not allow writing to the game folder."));
-                OfferElevation();
+                OfferElevation(Options.ForInstall(gameDir, latest != null && InstallsFromGitHub, ChosenModLanguage, startGameCheck.Checked));
             }
             catch (Exception ex)
             {
@@ -586,21 +658,26 @@ namespace CWAccess.Installer
             }
         }
 
-        /// <summary>Offers to start the setup again as administrator, to install or, with uninstall, to uninstall.</summary>
-        private void OfferElevation(bool uninstall = false)
+        /// <summary>The language an install writes for the mod; null while the box is not ticked.</summary>
+        private string ChosenModLanguage => useLanguageCheck.Checked ? ModLanguage : null;
+
+        /// <summary>
+        /// Offers to start the setup again as administrator with these options (Options.ForInstall, ForRepair or
+        /// ForUninstall), to go on with what Windows refused. True when it was started and this window closes.
+        /// </summary>
+        private bool OfferElevation(string args)
         {
-            if (MessageBox.Show(this, SetupText.T("ask_admin", "Restart setup as administrator?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, SetupText.T("ask_admin", "Restart setup as administrator?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return false;
             try
             {
-                string args = (uninstall ? "--uninstall" : "--install") + " --game " + Options.Quote(gameDir);
-                if (!uninstall && useLanguageCheck.Checked) args += " --mod-language " + SetupText.Current;
-                if (!uninstall && startGameCheck.Checked) args += " --start-game";
                 Process.Start(new ProcessStartInfo(Application.ExecutablePath, args) { Verb = "runas", UseShellExecute = true });
                 Close();
+                return true;
             }
             catch (Exception ex)
             {
                 Event(SetupText.F("err_admin", "Could not restart as administrator: {0}", ex.Message));
+                return false;
             }
         }
 
@@ -679,8 +756,22 @@ namespace CWAccess.Installer
         {
             Event(SetupText.T("ev_starting", "Starting Chainsaw Warrior through Steam..."));
             SetBusy(true);
-            bool pressed = await Task.Run(() => ModInstaller.StartGame(pressPlay: true));
-            SetBusy(false);
+            bool pressed;
+            try
+            {
+                pressed = await Task.Run(() => ModInstaller.StartGame(pressPlay: true));
+            }
+            catch (Exception ex)
+            {
+                // Windows has no program for Steam's links, or could not start it. The window stays open to say so.
+                SetupLog.Write("Start the game: " + ex);
+                Event(SetupText.F("err_start_game", "The game could not be started through Steam: {0}", ex.Message));
+                return;
+            }
+            finally
+            {
+                SetBusy(false);
+            }
             Event(pressed ? SetupText.T("ev_play_pressed", "Pressed Play in the game's settings window. The game is starting.")
                           : SetupText.T("ev_play_not_found", "The game's settings window did not appear; if it does, press Enter for Play."));
             if (closeAfter) Close();
@@ -722,7 +813,7 @@ namespace CWAccess.Installer
             {
                 // As for an install: Windows did not allow changing the game folder, so the setup can ask for more rights.
                 Event(SetupText.F("err_uninstall", "Uninstall failed: {0}", ex.Message));
-                OfferElevation(uninstall: true);
+                OfferElevation(Options.ForUninstall(gameDir));
             }
             catch (Exception ex)
             {
