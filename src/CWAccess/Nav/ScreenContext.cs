@@ -60,6 +60,14 @@ namespace CWAccess.Nav
         {
         }
 
+        /// <summary>
+        /// The mod's lists over this screen were closed and it has the keyboard again: its title is not said, only the
+        /// item in focus.
+        /// </summary>
+        public virtual void OnListClosed()
+        {
+        }
+
         /// <summary>Whether the focused item is read after the title when the screen opens.</summary>
         public virtual bool AnnounceFocusOnEnter => true;
 

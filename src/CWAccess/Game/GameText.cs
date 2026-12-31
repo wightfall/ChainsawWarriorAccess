@@ -107,7 +107,7 @@ namespace CWAccess.Game
                 FilePath = path;
                 try
                 {
-                    file = LanguageFile.Load(path);
+                    file = Loc.Read(path);
                 }
                 catch (Exception e)
                 {

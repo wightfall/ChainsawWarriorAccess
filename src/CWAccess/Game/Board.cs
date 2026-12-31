@@ -98,6 +98,15 @@ namespace CWAccess.Game
             enteredAt = Clock.Now;
         }
 
+        /// <summary>
+        /// The title with its choices was not said, so the hint for a card that came under the list is due, unless the
+        /// item in focus, which is said now, is that card.
+        /// </summary>
+        public override void OnListClosed()
+        {
+            if (Navigator.Focused == null || Navigator.Focused.Key != "turn") enteredAt = float.NegativeInfinity;
+        }
+
         public override int InitialFocus(List<NavItem> items)
         {
             int i = items.FindIndex(x => x.Key == "turn" || x.Key.StartsWith("action"));

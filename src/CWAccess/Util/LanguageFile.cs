@@ -69,7 +69,13 @@ namespace CWAccess
 
         public static LanguageFile Load(string path)
         {
-            LanguageFile f = Parse(File.ReadAllText(path, Encoding.UTF8));
+            return FromText(File.ReadAllText(path, Encoding.UTF8), path);
+        }
+
+        /// <summary>The text of the file at this path, read before: its code comes from the path.</summary>
+        public static LanguageFile FromText(string text, string path)
+        {
+            LanguageFile f = Parse(text);
             f.Code = Path.GetFileNameWithoutExtension(path);
             if (f.Name.Length == 0) f.Name = f.Code;
             return f;

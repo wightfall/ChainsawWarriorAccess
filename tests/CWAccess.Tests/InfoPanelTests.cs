@@ -160,6 +160,39 @@ namespace CWAccess.Tests
             Assert.Empty(Spoken);
         }
 
+        /// <summary>
+        /// A new card that is dealt while a list covers the board: once the list is closed the player hears how to turn it
+        /// over, from the hint, or from the item in focus when that is the card.
+        /// </summary>
+        [Theory]
+        [InlineData("status", true)]
+        [InlineData("turn", false)]
+        public void ACardDealtUnderAListIsHintedWhenItCloses(string focus, bool hint)
+        {
+            CGame game = FakeGame.Start();
+            FakeGame.Hud(Unity);
+            game.mpHouseCard = Unity.Add<HouseCard>(Unity.Object("Card"));
+            game.meGameState = EGameState.GS_PreAction;
+            var board = new Board(null);
+            Navigator.SetContext(board, announce: false);
+            Assert.True(Navigator.FocusKey(focus, speak: false));
+            game.meGameState = EGameState.GS_Responce;
+            Navigator.Tick();
+            Wait(2f);
+            Press(KeyCode.L);
+            game.meGameState = EGameState.GS_PreAction;
+            Wait(2f);
+            Navigator.Tick();
+            TakeSpeech();
+            Press(KeyCode.Escape);
+            Assert.Same(board, Navigator.Context);
+            Wait(0.1f);
+            Navigator.Tick();
+            Assert.Equal(hint, Spoken.Contains(Loc.Get("hint_turn_card")));
+            Assert.Equal(!hint, Spoken.Any(s => s.StartsWith("Turn over the card")));
+            Assert.Equal("turn", Navigator.Focused.Key);
+        }
+
         [Fact]
         public void ShiftF1AndF2CloseTheirOwnLists()
         {

@@ -45,6 +45,9 @@ namespace CWAccess.Speech
 
         public const int HistorySize = 100;
 
+        /// <summary>How many lines were given to say so far: tells whether a key press said something.</summary>
+        internal static int Lines { get; private set; }
+
         /// <summary>How often the speech thread checks whether NVDA was started or closed.</summary>
         internal const int CheckMilliseconds = 5000;
 
@@ -229,6 +232,7 @@ namespace CWAccess.Speech
         {
             text = TextUtil.Clean(text);
             if (string.IsNullOrEmpty(text)) return;
+            Lines++;
             float now = Clock.Now;
             // The game sometimes sets the same text twice in one frame; say it once.
             if (!interrupt && text == lastSpoken && now - lastSpokenTime < 0.3f) return;

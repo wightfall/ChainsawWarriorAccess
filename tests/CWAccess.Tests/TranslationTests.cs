@@ -233,16 +233,92 @@ namespace CWAccess.Tests
                 File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
                 using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
                 {
-                    Assert.False(Loc.WatchFiles(20003f));
+                    Assert.False(Loc.WatchFiles(3f));
                     Assert.Equal("xx", Loc.Code);
                     Assert.Equal("first", Loc.Get("state_on"));
                 }
-                Assert.True(Loc.WatchFiles(20006f));
+                Assert.True(Loc.WatchFiles(6f));
                 Assert.Equal("second", Loc.Get("state_on"));
             }
             finally
             {
                 Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>A held strings.txt keeps its own texts and does not stop the other files: a saved translation is still heard.</summary>
+        [Fact]
+        public void AHeldFileDoesNotStopTheOthers()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "xx.txt"), mine = Path.Combine(dir, "strings.txt");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                File.WriteAllText(mine, "state_off = mine\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                File.WriteAllText(mine, "state_off = mine, newer\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(mine, DateTime.UtcNow.AddSeconds(5));
+                using (new FileStream(mine, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    File.WriteAllText(file, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                    File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                    Assert.True(Loc.WatchFiles(3f));
+                    Assert.Equal("second", Loc.Get("state_on"));
+                    Assert.Equal("mine", Loc.Get("state_off"));
+                    // Nothing new to read while it is held: no reload is said again and again.
+                    Assert.False(Loc.WatchFiles(6f));
+                }
+                Assert.True(Loc.WatchFiles(9f));
+                Assert.Equal("mine, newer", Loc.Get("state_off"));
+                Assert.False(Loc.WatchFiles(12f));
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// An editor that saves by putting a new file in place of the old one: a look at the moment in between changes
+        /// nothing. A file that stays away was deleted, and English is used.
+        /// </summary>
+        [Theory]
+        [InlineData("auto")]
+        [InlineData("th")]
+        public void AFileThatIsReplacedDoesNotLeaveEnglish(string setting)
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "th.txt"), aside = Path.Combine(dir, "new.tmp");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                File.WriteAllText(aside, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(aside, DateTime.UtcNow.AddSeconds(5));
+                Loc.Init(dir, "en");
+                Loc.SystemLanguageOverride = () => "Thai";
+                Loc.Use(setting);
+                File.Delete(file);
+                Assert.False(Loc.WatchFiles(3f));
+                Assert.Equal("first", Loc.Get("state_on"));
+                File.Move(aside, file);
+                Assert.True(Loc.WatchFiles(6f));
+                Assert.Equal("th", Loc.Code);
+                Assert.Equal("second", Loc.Get("state_on"));
+
+                File.Delete(file);
+                Assert.False(Loc.WatchFiles(9f));
+                Assert.True(Loc.WatchFiles(12f));
+                Assert.Equal("en", Loc.Code);
+                Assert.False(Loc.WatchFiles(15f));
+            }
+            finally
+            {
+                Loc.Init(null, "en");
                 Directory.Delete(dir, true);
             }
         }
@@ -256,6 +332,8 @@ namespace CWAccess.Tests
                 Directory.CreateDirectory(Path.Combine(dir, "Languages"));
                 string file = Path.Combine(dir, "Languages", "xx.txt");
                 File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                // The clock of an earlier test may stand anywhere: Init starts the checks afresh.
+                Loc.WatchFiles(90000f);
                 Loc.Init(dir, "xx");
                 Assert.Equal("first", Loc.Get("state_on"));
                 Assert.False(Loc.WatchFiles(10000f));

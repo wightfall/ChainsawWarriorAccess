@@ -80,8 +80,13 @@ namespace CWAccess.Installer
             useLanguageCheck.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             useLanguageCheck.Checked = options.ModLanguage != null;
             givenLanguage = ModInstaller.IsLanguageCode(options.ModLanguage) ? options.ModLanguage : null;
-            // Ticked by the player it means what it says: the setup's language.
-            useLanguageCheck.Click += (s, e) => givenLanguage = null;
+            // Pressed by the player it means the setup's language, and says so again.
+            useLanguageCheck.Click += (s, e) =>
+            {
+                if (givenLanguage == null) return;
+                givenLanguage = null;
+                ApplyTexts();
+            };
             startGameCheck.SetBounds(12, 80, 656, 28);
             startGameCheck.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             startGameCheck.Checked = options.StartGame;
@@ -157,7 +162,9 @@ namespace CWAccess.Installer
             languageBox.AccessibleName = SetupText.T("language", "Setup language");
             languageBox.AccessibleDescription = SetupText.T("language_desc", "Choose a language with the arrow keys, then press Enter to switch the setup to it.");
             // The check boxes act only when the mod is installed or updated; their descriptions say so.
-            useLanguageCheck.Text = SetupText.T("use_language", "Use the setup language for the &mod in the game");
+            useLanguageCheck.Text = string.Equals(ModLanguage, SetupText.Current, StringComparison.OrdinalIgnoreCase)
+                ? SetupText.T("use_language", "Use the setup language for the &mod in the game")
+                : SetupText.F("use_given_language", "Use the language given at the start, {0}, for the &mod in the game", ModLanguage);
             useLanguageCheck.AccessibleDescription = SetupText.T("use_language_desc", "Set when you install or update. F2 in the game changes it later.");
             startGameCheck.Text = SetupText.T("start_check", "&Start Chainsaw Warrior after installing");
             startGameCheck.AccessibleDescription = SetupText.T("start_check_desc", "After installing, the setup closes, starts the game through Steam and presses Play in its settings window.");
@@ -201,6 +208,17 @@ namespace CWAccess.Installer
 
         /// <summary>The Language setting an install writes for the mod: the one given with --mod-language, else the setup's.</summary>
         public string ModLanguage => givenLanguage ?? SetupText.Current;
+
+        /// <summary>What the installed mod will speak in the game with that setting, as the events say it.</summary>
+        public string ModLanguageText(ModInstaller installed)
+        {
+            if (string.Equals(ModLanguage, "auto", StringComparison.OrdinalIgnoreCase))
+                return SetupText.T("ev_mod_language_auto", "In the game the mod will use the language of Windows, or English when it has no file for that language.");
+            if (!installed.HasLanguage(ModLanguage))
+                return SetupText.F("ev_mod_language_missing", "The mod has no language file named {0}, so it will speak English in the game until there is one.", ModLanguage);
+            // The language's name, which the box may not show while another one is only chosen in it.
+            return SetupText.F("ev_mod_language", "The mod will speak {0} in the game.", (object)ChoiceOf(ModLanguage) ?? ModLanguage);
+        }
 
         private ModInstaller Installer => gameDir != null ? new ModInstaller(gameDir) : null;
 
@@ -589,10 +607,7 @@ namespace CWAccess.Installer
                 if (useLanguageCheck.Checked)
                 {
                     inst.WriteLanguage(ModLanguage);
-                    if (string.Equals(ModLanguage, "auto", StringComparison.OrdinalIgnoreCase))
-                        Event(SetupText.T("ev_mod_language_auto", "In the game the mod will use the language of Windows, or English when it has no file for that language."));
-                    // The language's name, which the box may not show while another one is only chosen in it.
-                    else Event(SetupText.F("ev_mod_language", "The mod will speak {0} in the game.", (object)ChoiceOf(ModLanguage) ?? ModLanguage));
+                    Event(ModLanguageText(inst));
                 }
                 Event(SetupText.F("ev_done", "Chainsaw Warrior Access {0} is installed.", Versions.Show(version)));
                 SetBusy(false);

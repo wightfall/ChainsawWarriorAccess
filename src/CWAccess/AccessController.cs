@@ -128,6 +128,7 @@ namespace CWAccess
         {
             CurrentKey = key;
             CurrentShift = shift;
+            int linesBefore = Speaker.Lines;
             try
             {
                 Dispatch(key, shift, ctrl);
@@ -135,11 +136,12 @@ namespace CWAccess
             catch (Exception e)
             {
                 // A press that fails (a game object gone, a game update) must not end in silence: the mod may already
-                // have cut the speech for the press. The reason goes to the log; the player hears that it did not work,
-                // after what the press still managed to say: the game may write its result and only then fail.
+                // have cut the speech for the press. The reason goes to the log; the player hears that it did not work:
+                // after what the press still managed to say (the game may write its result and only then fail), but not
+                // after what was being said before the press.
                 Log.Error("Key " + key + (shift ? " with Shift" : string.Empty) + " failed: " + e);
                 Audio.CuePlayer.Play(Audio.Cue.Unavailable);
-                Speaker.Queue(Loc.Get("key_failed"));
+                Speaker.Output(Loc.Get("key_failed"), interrupt: Speaker.Lines == linesBefore);
             }
             finally
             {

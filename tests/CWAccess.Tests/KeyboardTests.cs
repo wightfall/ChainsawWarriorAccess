@@ -302,6 +302,57 @@ namespace CWAccess.Tests
             Assert.Equal(new[] { "The zombie is destroyed.", Loc.Get("key_failed") }, voice.Heard);
         }
 
+        /// <summary>
+        /// A press that fails before it said anything is heard at once: it cuts off the older speech, and pressing again
+        /// does not make the lines pile up.
+        /// </summary>
+        [Fact]
+        public void AFailureWithNothingSaidCutsOffTheOlderSpeech()
+        {
+            var voice = new ScreenReader();
+            Speaker.UseBackendsForTests(voice, null);
+            Speaker.DrainForTests();
+            GameObject button = Unity.Object("Button_Back");
+            Unity.OnClick(button, () => throw new InvalidOperationException("the button is gone"));
+            Navigator.SetContext(new BackMenu(button), announce: false);
+            Speaker.Queue("A long tutorial text.");
+            for (int i = 0; i < 5; i++)
+            {
+                Key(KeyCode.Escape);
+                Wait(0.5f);
+            }
+            Speaker.DrainForTests();
+            Assert.Equal(new[] { Loc.Get("key_failed") }, voice.Heard);
+        }
+
+        /// <summary>A screen whose way back presses a button of the game.</summary>
+        private sealed class BackMenu : ScreenContext
+        {
+            private readonly GameObject button;
+
+            public BackMenu(GameObject button)
+            {
+                this.button = button;
+            }
+
+            public override string Id => "test:back";
+
+            public override string Title()
+            {
+                return "Test menu";
+            }
+
+            public override List<NavItem> Build()
+            {
+                return new List<NavItem>();
+            }
+
+            public override bool Back()
+            {
+                return ClickPatches.Click(button);
+            }
+        }
+
         /// <summary>A menu with one button of the game.</summary>
         private sealed class ButtonMenu : ScreenContext
         {

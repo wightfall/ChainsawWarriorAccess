@@ -443,6 +443,12 @@ namespace CWAccess.Installer
             return null;
         }
 
+        /// <summary>Whether the installed mod can speak this language: English, or one with a file in CWAccess\Languages.</summary>
+        public bool HasLanguage(string code)
+        {
+            return string.Equals(code, "en", StringComparison.OrdinalIgnoreCase) || (IsLanguageCode(code) && File.Exists(Path.Combine(ModDir, "Languages", code + ".txt")));
+        }
+
         /// <summary>
         /// A language code as the mod's language files are named (th, pt-BR, auto): letters, digits, - and _. Anything
         /// else from the command line could write other settings into CWAccess.ini.

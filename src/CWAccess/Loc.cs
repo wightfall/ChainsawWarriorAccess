@@ -538,6 +538,15 @@ namespace CWAccess
         private static readonly Dictionary<string, DateTime> stamps = new Dictionary<string, DateTime>();
         private static float nextWatch;
 
+        // The text of each file as it was last read: used again while another program holds the file.
+        private static readonly Dictionary<string, string> lastRead = new Dictionary<string, string>();
+
+        // The files whose newest text could not be read yet: they are looked at again at every check.
+        private static readonly HashSet<string> held = new HashSet<string>();
+
+        // The files that were gone at the last check: an editor may be about to put the new one in place.
+        private static readonly HashSet<string> away = new HashSet<string>();
+
         // The files the texts in use come from, to name them when one of their lines is skipped.
         private static string activePath;
         private static string customPath;
@@ -575,6 +584,10 @@ namespace CWAccess
             modDir = dir;
             // A fresh start, also between tests: the computer's own language again.
             SystemLanguageOverride = null;
+            nextWatch = 0f;
+            lastRead.Clear();
+            stamps.Clear();
+            held.Clear();
             Use(languageSetting);
         }
 
@@ -598,7 +611,7 @@ namespace CWAccess
                 {
                     if (File.Exists(path))
                     {
-                        LanguageFile f = LanguageFile.Load(path);
+                        LanguageFile f = Read(path);
                         foreach (KeyValuePair<string, string> kv in f.Entries)
                         {
                             if (kv.Value.Length == 0) continue;
@@ -660,30 +673,67 @@ namespace CWAccess
             }
         }
 
-        /// <summary>Whether the file is there but cannot be read just now, opened as File.ReadAllText opens it.</summary>
-        private static bool InUse(string path)
+        /// <summary>Why a file that is there cannot be read just now, opened as File.ReadAllText opens it; null when it can.</summary>
+        private static string WhyUnreadable(string path)
         {
-            if (!File.Exists(path)) return false;
+            if (!File.Exists(path)) return null;
             try
             {
-                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) return false;
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) return null;
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                return true;
+                return e.Message;
             }
+        }
+
+        /// <summary>
+        /// A language file as it is now, or as it was last read while another program holds it (that program is saving it,
+        /// say): the player keeps the texts, and the next checks try again.
+        /// </summary>
+        internal static LanguageFile Read(string path)
+        {
+            string text;
+            try
+            {
+                text = File.ReadAllText(path, Encoding.UTF8);
+                lastRead[path] = text;
+                held.Remove(path);
+            }
+            catch (Exception e)
+            {
+                Hold(path, e.Message);
+                if (!lastRead.TryGetValue(path, out text)) throw;
+            }
+            return LanguageFile.FromText(text, path);
+        }
+
+        /// <summary>Notes a file that cannot be read now, and says so in the log once.</summary>
+        private static void Hold(string path, string why)
+        {
+            if (held.Add(path)) Log.Warn("The language file cannot be read now, it is tried again until it can: " + path + ": " + why);
         }
 
         private static void RememberStamps()
         {
+            var before = new Dictionary<string, DateTime>(stamps);
             stamps.Clear();
-            foreach (string p in WatchedFiles()) stamps[p] = Stamp(p);
+            away.Clear();
+            foreach (string p in WatchedFiles())
+            {
+                DateTime stamp = Stamp(p);
+                if (stamp == DateTime.MinValue) held.Remove(p);
+                // The newest text of a held file is still to be read: its old time stays, so the next check sees a change.
+                if (!held.Contains(p)) stamps[p] = stamp;
+                else if (before.TryGetValue(p, out DateTime old)) stamps[p] = old;
+            }
         }
 
         /// <summary>
         /// Called every frame: every 2 seconds checks whether a language file in use was saved, and reloads the
         /// language at once (no restart), so a translator hears a changed text right away.
-        /// Returns true when something was reloaded.
+        /// A file that another program holds, or that is gone for the moment (an editor puts a new one in its place), is
+        /// left for the next check, so its texts are never lost to English. Returns true when something was reloaded.
         /// </summary>
         public static bool WatchFiles(float now)
         {
@@ -692,12 +742,17 @@ namespace CWAccess
             bool changed = false;
             foreach (string p in WatchedFiles())
             {
-                if (!stamps.TryGetValue(p, out DateTime before) || before != Stamp(p)) changed = true;
+                bool known = stamps.TryGetValue(p, out DateTime before);
+                DateTime stamp = Stamp(p);
+                if (stamp != DateTime.MinValue) away.Remove(p);
+                if (known && before == stamp) continue;
+                // Gone since the last check: the whole check waits once. Still gone at the next one, it was deleted.
+                if (stamp == DateTime.MinValue && away.Add(p)) return false;
+                string why = WhyUnreadable(p);
+                if (why == null) changed = true;
+                else Hold(p, why);
             }
             if (!changed) return false;
-            // The program that saves a file may still hold it. Reading it now would fail and leave the mod in English:
-            // the texts in use stay, and the next check tries again.
-            foreach (string p in WatchedFiles()) if (InUse(p)) return false;
             Use(setting);
             return true;
         }
@@ -964,7 +1019,7 @@ namespace CWAccess
             if (!File.Exists(path)) return d;
             try
             {
-                foreach (KeyValuePair<string, string> kv in LanguageFile.Load(path).Entries)
+                foreach (KeyValuePair<string, string> kv in Read(path).Entries)
                 {
                     // The player's own lines may leave a filled-in part out, but not add one or have a stray brace.
                     string problem = Problem(kv.Key, kv.Value, false);
