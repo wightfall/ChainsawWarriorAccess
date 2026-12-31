@@ -369,7 +369,13 @@ namespace CWAccess.Screens
     /// <summary>Buying equipment with points (start of the game, leaving the house) or taking an item from a dump.</summary>
     internal sealed class EquipmentBuyScreen : CardListScreen
     {
+        /// <summary>The game's button that lists the cards you selected.</summary>
+        private const string SelectedButton = "Button_Select";
+
         private readonly CEquipmentScreen screen;
+
+        // The button that lists the selected cards was pressed after the last tab.
+        private bool showsSelected;
 
         public EquipmentBuyScreen(GameObject root) : base("Equipment", root)
         {
@@ -404,8 +410,10 @@ namespace CWAccess.Screens
             List<StatsEquipmentBase> cards = Cards;
             string code = CurrentCode();
             string cat = code != null ? CardText.CategoryName(code) : string.Empty;
-            // "Show the cards you selected" lists your picks of every kind under the old tab.
-            if (cards.Exists(c => c.Code != code)) cat = Loc.Get("cards_selected_list");
+            // "Show the cards you selected" lists your picks of every kind under the old tab. Picks of that tab's kind only,
+            // or none, look like the tab itself: then it counts that the button was pressed last.
+            List<StatsEquipmentBase> selected = SelectedCards;
+            if (cards.Exists(c => c.Code != code) || (showsSelected && cards.TrueForAll(selected.Contains))) cat = Loc.Get("cards_selected_list");
             return CountText(cat, cards.Count) + (Revealed ? string.Empty : ". " + Loc.Get("cards_face_down"));
         }
 
@@ -433,8 +441,33 @@ namespace CWAccess.Screens
                 });
             }
             if (!Locked) items.AddRange(TabItems(withCost: true));
-            items.AddRange(Buttons());
+            List<NavItem> buttons = Buttons();
+            foreach (NavItem b in buttons) if (UnityObj.Name(b.Go) == SelectedButton) SayListWhenPressed(b);
+            items.AddRange(buttons);
             return WithGroups(items);
+        }
+
+        /// <summary>
+        /// "Show the cards you selected" swaps the cards as a tab does, and nothing on the button changes: the press says the
+        /// new list and how many cards it has, as a press on a tab does.
+        /// </summary>
+        private void SayListWhenPressed(NavItem button)
+        {
+            Action press = button.Activate;
+            if (press == null) return;
+            button.SaysItsPress = true;
+            button.Activate = () =>
+            {
+                press();
+                showsSelected = true;
+                Navigator.Rebuild(keepFocus: true);
+                Speaker.Say(CategoryText());
+            };
+        }
+
+        protected override void OnTabSwitched()
+        {
+            showsSelected = false;
         }
 
         private string CardLabel(StatsEquipmentBase e, int n, int total)
@@ -575,6 +608,9 @@ namespace CWAccess.Screens
         // The cards and the question last said: the game can swap both while the screen stays open.
         private long shownCards;
 
+        // They changed while one of the mod's lists was open over this screen.
+        private bool changedUnderList;
+
         public EquipmentPickScreen(GameObject root) : base("EquipmentSelection", root)
         {
             screen = UnityObj.Get<CEquipmentSelectionScreen>(root);
@@ -656,8 +692,21 @@ namespace CWAccess.Screens
         public override void OnEnter()
         {
             base.OnEnter();
-            shownCards = CardsSignature();
+            long now = CardsSignature();
+            changedUnderList = now != shownCards;
+            shownCards = now;
             armed = null;
+        }
+
+        /// <summary>
+        /// The title with the question is not said when a list closes: a question the game swapped under the list is, from the
+        /// first card on, which is said next.
+        /// </summary>
+        public override void OnListClosed()
+        {
+            if (!changedUnderList) return;
+            Navigator.FocusIndex(InitialFocus(new List<NavItem>(Navigator.Items)), speak: false);
+            Speaker.Queue(Intro());
         }
 
         /// <summary>The cards changed because the player switched tabs, not by the game: Tick does not say them again.</summary>

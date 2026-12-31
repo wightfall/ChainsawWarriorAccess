@@ -51,7 +51,7 @@ namespace CWAccess.Game
         {
             var items = new List<NavItem>();
             if (!G.InGame) return items;
-            items.Add(NavItem.Label("message", () => Loc.Get("item_message", G.MessageText)));
+            items.Add(NavItem.Label("message", MessageLine));
             if (CanTurnCard)
             {
                 items.Add(NavItem.Button("turn", () => Loc.Get("item_turn_card", CardText.Room(G.Game.mpCurrentCard)), TurnCard));
@@ -218,6 +218,20 @@ namespace CWAccess.Game
             CUIManager.SetActiveScreen("Pause");
         }
 
+        /// <summary>The message to read now: the message box or, with none, the tutorial tip on screen; empty without either.</summary>
+        private static string Message()
+        {
+            string message = G.MessageText;
+            return message.Length > 0 ? message : TutorialBoxPatch.Current ?? string.Empty;
+        }
+
+        /// <summary>The board's first item. Without a message it says so, as R does, not "Message:" with nothing after it.</summary>
+        private static string MessageLine()
+        {
+            string message = Message();
+            return message.Length > 0 ? Loc.Get("item_message", message) : Loc.Get("no_message");
+        }
+
         private static string CardLine()
         {
             return Loc.Get("item_card", CardSummary());
@@ -343,9 +357,7 @@ namespace CWAccess.Game
                     Speaker.Say(Dice.LastRoll.Length > 0 ? Dice.LastRoll : Loc.Get("no_dice_yet"));
                     return true;
                 case KeyCode.R:
-                    string message = G.MessageText;
-                    // With no message box, the tutorial tip on screen is the message to repeat.
-                    if (message.Length == 0) message = Patches.TutorialBoxPatch.Current ?? string.Empty;
+                    string message = Message();
                     Speaker.Say(message.Length > 0 ? message : Loc.Get("no_message"));
                     return true;
                 case KeyCode.A:

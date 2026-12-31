@@ -166,6 +166,24 @@ namespace CWAccess.Tests
             Assert.Empty(f.Entries);
         }
 
+        /// <summary>
+        /// The mod's word for a kind of enemy (said after a card's name, and in the list of scores to hit) is the word on the
+        /// cards of that kind, as in English: otherwise one enemy has two names ("mutated thing, mutated human").
+        /// </summary>
+        [Theory]
+        [InlineData("Enemy_Zombie_Name", "Zombie")]
+        [InlineData("Enemy_ChaosAgent_Name", "ChaosAgent")]
+        [InlineData("Enemy_TheMeatMachine_Name", "MeatMachine")]
+        [InlineData("Enemy_MutantThing_Name", "Mutant")]
+        [InlineData("Enemy_RatPack_Name", "RatPack")]
+        public void ThaiKindsOfEnemiesAreNamedAsOnTheirCards(string card, string kind)
+        {
+            Dictionary<string, string> own = LanguageFile.Load(TestPaths.Thai).Entries;
+            string name = LanguageFile.Load(Path.Combine(TestPaths.ModSource, "Languages", "game", "th.txt")).Sections["keys"][card];
+            Assert.Contains(own["type_" + kind], name);
+            Assert.Contains(own["hits_" + kind], name);
+        }
+
         /// <summary>When the game has written its template on this computer, every Thai key exists and keeps its %words.</summary>
         [GameTextsFact]
         public void ThaiGameKeysMatchTheGame()
@@ -239,6 +257,35 @@ namespace CWAccess.Tests
                 }
                 Assert.True(Loc.WatchFiles(6f));
                 Assert.Equal("second", Loc.Get("state_on"));
+            }
+            finally
+            {
+                Loc.Use("en");
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>The same for the file of the game's own texts: held while another file is saved, its translations stay.</summary>
+        [Fact]
+        public void AHeldGameFileKeepsItsTexts()
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages", "game"));
+                string file = Path.Combine(dir, "Languages", "xx.txt"), game = Path.Combine(dir, "Languages", "game", "xx.txt");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                File.WriteAllText(game, "[texts]\nAbout = Om\n", Encoding.UTF8);
+                Loc.Init(dir, "xx");
+                Assert.Equal("Om", GameText.Speak("About"));
+                File.WriteAllText(file, "# Language: Test\nstate_on = second\n", Encoding.UTF8);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                using (new FileStream(game, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.True(Loc.WatchFiles(3f));
+                    Assert.Equal("second", Loc.Get("state_on"));
+                    Assert.Equal("Om", GameText.Speak("About"));
+                }
             }
             finally
             {

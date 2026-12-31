@@ -100,6 +100,14 @@ namespace CWAccess.Tests
                 Raise(w["useLanguageCheck"], "OnClick", EventArgs.Empty);
                 Assert.Equal("en", w.Form.ModLanguage);
             }
+            // A language chosen in the box takes the place of the one given.
+            using (var w = new Window("th", "de"))
+            {
+                w.OfferLanguages();
+                w.LanguageBox.SelectedIndex = 0;
+                Raise(w.LanguageBox, "OnKeyDown", new KeyEventArgs(Keys.Enter));
+                Assert.Equal("en", w.Form.ModLanguage);
+            }
             using (var w = new Window("th", "not a code!")) Assert.Equal("th", w.Form.ModLanguage);
             using (var w = new Window("th")) Assert.Equal("th", w.Form.ModLanguage);
         }
