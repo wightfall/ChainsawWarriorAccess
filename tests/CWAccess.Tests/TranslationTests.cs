@@ -323,6 +323,62 @@ namespace CWAccess.Tests
             }
         }
 
+        /// <summary>
+        /// A language file that is held while the game starts, or gone for longer than a save takes: English is spoken only
+        /// until the file is there again, whether the language was chosen by name or by "auto".
+        /// </summary>
+        [Theory]
+        [InlineData("auto", true)]
+        [InlineData("th", true)]
+        [InlineData("auto", false)]
+        [InlineData("th", false)]
+        public void ALanguageWhoseFileComesBackIsSpokenAgain(string setting, bool heldAtTheStart)
+        {
+            string dir = TestPaths.NewTempDir();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Languages"));
+                string file = Path.Combine(dir, "Languages", "th.txt"), aside = Path.Combine(dir, "th.tmp");
+                File.WriteAllText(file, "# Language: Test\nstate_on = first\n", Encoding.UTF8);
+                Loc.Init(dir, "en");
+                Loc.SystemLanguageOverride = () => "Thai";
+                if (heldAtTheStart)
+                {
+                    using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                        Loc.Use(setting);
+                        Assert.False(Loc.WatchFiles(3f));
+                        Assert.False(Loc.WatchFiles(6f));
+                        Assert.Equal("en", Loc.Code);
+                    }
+                }
+                else
+                {
+                    Loc.Use(setting);
+                    File.Move(file, aside);
+                    Assert.False(Loc.WatchFiles(3f));
+                    Assert.True(Loc.WatchFiles(6f));
+                    Assert.Equal("en", Loc.Code);
+                    Assert.False(Loc.WatchFiles(9f));
+                    File.Move(aside, file);
+                }
+                Assert.True(Loc.WatchFiles(12f));
+                Assert.Equal("th", Loc.Code);
+                Assert.Equal("first", Loc.Get("state_on"));
+                Assert.False(Loc.WatchFiles(15f));
+                // English chosen by the player is not taken back.
+                Loc.Use("en");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
+                Assert.False(Loc.WatchFiles(18f));
+                Assert.Equal("en", Loc.Code);
+            }
+            finally
+            {
+                Loc.Init(null, "en");
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Fact]
         public void SavingTheLanguageFileReloadsIt()
         {

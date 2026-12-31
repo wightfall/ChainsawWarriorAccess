@@ -280,8 +280,8 @@ namespace CWAccess.Nav
             // If the item still exists and reads differently right after the press (checkbox state, a save
             // slot's name...), say it again so the result is heard.
             nextRefresh = Clock.Now + 0.1f;
-            // Only game controls: the mod's own items say their result themselves.
-            watchUntil = context == before && UnityObj.Alive(f.Go) ? Clock.Now + 0.6f : 0f;
+            // Only game controls: the mod's own items say their result themselves, and so do some game controls.
+            watchUntil = context == before && UnityObj.Alive(f.Go) && !f.SaysItsPress ? Clock.Now + 0.6f : 0f;
         }
 
         /// <summary>Space: the item's toggle if it has one, else the same as Enter.</summary>

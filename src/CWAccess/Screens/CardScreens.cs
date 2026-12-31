@@ -317,6 +317,7 @@ namespace CWAccess.Screens
                 {
                     Key = "tab" + code,
                     Go = tab,
+                    SaysItsPress = true,
                     Text = () => TabName(code, withCost) + (CurrentCode() == code ? ", " + Loc.Get("tab_current") : string.Empty),
                     Activate = () =>
                     {

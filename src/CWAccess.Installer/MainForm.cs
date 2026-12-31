@@ -340,6 +340,13 @@ namespace CWAccess.Installer
                     await InstallAsync();
                     return;
                 }
+                if (options.Repair && gameDir != null)
+                {
+                    // --repair, after the restart as administrator: the question was answered before it.
+                    if (!await SetUpAgainAsync()) return;
+                    await CheckOnlineAsync(interactive: false);
+                    return;
+                }
                 LoaderState state = gameDir != null ? Installer.CheckLoader() : LoaderState.Off;
                 if (state == LoaderState.Gone || state == LoaderState.BootMissing)
                 {
@@ -348,20 +355,7 @@ namespace CWAccess.Installer
                     // so only the loader is set up again (a full install could replace a newer mod with this setup's one).
                     if (MessageBox.Show(this, SetupText.T("ask_set_up_again", "Chainsaw Warrior no longer starts Chainsaw Warrior Access (Steam updates and Verify integrity of game files remove the mod's loader). Set the mod up again now? Your settings are kept."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     {
-                        ModInstaller inst = Installer;
-                        SetBusy(true);
-                        try
-                        {
-                            await Task.Run(() => inst.SetUpLoader(Event));
-                            SetBusy(false);
-                            Event(SetupText.T("ev_set_up_again", "Chainsaw Warrior Access is set up again. Start the game as usual."));
-                        }
-                        catch (Exception ex)
-                        {
-                            SetBusy(false);
-                            Event(SetupText.F("err_set_up_again", "Could not set the mod up again: {0}", ex.Message));
-                            if (ex is UnauthorizedAccessException) OfferElevation();
-                        }
+                        if (!await SetUpAgainAsync()) return;
                     }
                     else
                     {
@@ -375,6 +369,29 @@ namespace CWAccess.Installer
                 // This runs from the window's Shown event, where an error would end the setup with Windows' error box.
                 SetupLog.Write("Start: " + ex);
                 Event(SetupText.F("err_start", "Something went wrong while starting: {0}", ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Puts the loader back for the installed mod and says how it went. False when the setup was restarted as
+        /// administrator to do it: this window is closing then.
+        /// </summary>
+        private async Task<bool> SetUpAgainAsync()
+        {
+            ModInstaller inst = Installer;
+            SetBusy(true);
+            try
+            {
+                await Task.Run(() => inst.SetUpLoader(Event));
+                SetBusy(false);
+                Event(SetupText.T("ev_set_up_again", "Chainsaw Warrior Access is set up again. Start the game as usual."));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                SetBusy(false);
+                Event(SetupText.F("err_set_up_again", "Could not set the mod up again: {0}", ex.Message));
+                return !(ex is UnauthorizedAccessException && OfferElevation(Options.ForRepair(gameDir, ChosenModLanguage, startGameCheck.Checked)));
             }
         }
 
@@ -623,7 +640,7 @@ namespace CWAccess.Installer
             {
                 SetBusy(false);
                 Event(SetupText.T("err_access", "Windows did not allow writing to the game folder."));
-                OfferElevation();
+                OfferElevation(Options.ForInstall(gameDir, latest != null && InstallsFromGitHub, ChosenModLanguage, startGameCheck.Checked));
             }
             catch (Exception ex)
             {
@@ -641,20 +658,26 @@ namespace CWAccess.Installer
             }
         }
 
-        /// <summary>Offers to start the setup again as administrator, to install or, with uninstall, to uninstall.</summary>
-        private void OfferElevation(bool uninstall = false)
+        /// <summary>The language an install writes for the mod; null while the box is not ticked.</summary>
+        private string ChosenModLanguage => useLanguageCheck.Checked ? ModLanguage : null;
+
+        /// <summary>
+        /// Offers to start the setup again as administrator with these options (Options.ForInstall, ForRepair or
+        /// ForUninstall), to go on with what Windows refused. True when it was started and this window closes.
+        /// </summary>
+        private bool OfferElevation(string args)
         {
-            if (MessageBox.Show(this, SetupText.T("ask_admin", "Restart setup as administrator?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, SetupText.T("ask_admin", "Restart setup as administrator?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return false;
             try
             {
-                string args = uninstall ? Options.ForUninstall(gameDir)
-                    : Options.ForInstall(gameDir, latest != null && InstallsFromGitHub, useLanguageCheck.Checked ? ModLanguage : null, startGameCheck.Checked);
                 Process.Start(new ProcessStartInfo(Application.ExecutablePath, args) { Verb = "runas", UseShellExecute = true });
                 Close();
+                return true;
             }
             catch (Exception ex)
             {
                 Event(SetupText.F("err_admin", "Could not restart as administrator: {0}", ex.Message));
+                return false;
             }
         }
 
@@ -790,7 +813,7 @@ namespace CWAccess.Installer
             {
                 // As for an install: Windows did not allow changing the game folder, so the setup can ask for more rights.
                 Event(SetupText.F("err_uninstall", "Uninstall failed: {0}", ex.Message));
-                OfferElevation(uninstall: true);
+                OfferElevation(Options.ForUninstall(gameDir));
             }
             catch (Exception ex)
             {

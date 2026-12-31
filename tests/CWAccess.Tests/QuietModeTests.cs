@@ -351,6 +351,33 @@ namespace CWAccess.Tests
                 Assert.True(Options.Parse(new[] { u }).InstallNow, u);
             }
             Assert.False(Options.Parse(new[] { "--install" }).Update);
+            foreach (string r in new[] { "--repair", "/repair", "-repair" })
+            {
+                Assert.True(Options.Parse(new[] { r }).Repair, r);
+                Assert.False(Options.Parse(new[] { r }).InstallNow, r);
+            }
+        }
+
+        /// <summary>
+        /// --repair puts only the loader back, whatever version the setup holds: the mod's own files stay as they are, and
+        /// without the mod nothing is installed.
+        /// </summary>
+        [Fact]
+        public void RepairSetsUpOnlyTheLoader()
+        {
+            ModInstaller inst = Installer;
+            QuietHost host = Host(TempGame.Package());
+            Assert.Equal(ExitCode.Failed, Run(host, "--quiet", "--repair", "--game", game.Dir));
+            Assert.Equal(LoaderState.Off, inst.CheckLoader());
+
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--game", game.Dir));
+            File.WriteAllBytes(inst.AssemblyPath, game.Original);
+            string mine = Path.Combine(inst.ModDir, "Languages", "th.txt");
+            File.WriteAllText(mine, "# Language: newer\n");
+            Assert.Equal(LoaderState.Gone, inst.CheckLoader());
+            Assert.Equal(ExitCode.Done, Run(Host(TempGame.Package()), "--quiet", "--repair", "--game", game.Dir));
+            Assert.Equal(LoaderState.Ready, inst.CheckLoader());
+            Assert.Equal("# Language: newer\n", File.ReadAllText(mine));
         }
 
         /// <summary>
@@ -364,6 +391,8 @@ namespace CWAccess.Tests
             Assert.Equal("--update --game \"D:\\My Games\\CW\" --mod-language auto --start-game", Options.ForInstall(folder, true, "auto", true));
             Assert.Equal("--install --game \"D:\\My Games\\CW\"", Options.ForInstall(folder, false, null, false));
             Assert.Equal("--uninstall --game \"D:\\My Games\\CW\"", Options.ForUninstall(folder));
+            Assert.Equal("--repair --game \"D:\\My Games\\CW\" --mod-language th --start-game", Options.ForRepair(folder, "th", true));
+            Assert.Equal("--repair --game \"D:\\My Games\\CW\"", Options.ForRepair(folder, null, false));
         }
 
         /// <summary>The README lists every option, its other spellings and every exit code of quiet mode.</summary>
@@ -371,7 +400,7 @@ namespace CWAccess.Tests
         public void TheReadmeNamesEveryOptionAndExitCode()
         {
             string readme = File.ReadAllText(Path.Combine(TestPaths.Root, "README.md"), Encoding.UTF8);
-            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "--force", "--update", "/s", "-s", "--s", "/install", "-install" })
+            foreach (string option in new[] { "--install", "--uninstall", "--quiet", "--game", "--mod-language", "--start-game", "--force", "--update", "--repair", "/s", "-s", "--s", "/install", "-install" })
             {
                 Assert.True(readme.Contains("`" + option), option);
             }

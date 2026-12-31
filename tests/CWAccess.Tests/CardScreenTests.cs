@@ -364,6 +364,37 @@ namespace CWAccess.Tests
             Assert.Contains("Laser", LastSpoken);
         }
 
+        /// <summary>
+        /// The Enter key on a tab, in the shop and on your own cards: the press says the tab and its cards, and the tab is
+        /// not read again because it now ends in "current". Pressed through the keyboard, with the frames after it.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheEnterKeyOnATabSaysItOnce(bool inShop)
+        {
+            StatsEquipmentBase laser = Item("Item_Laser_Name", "D"), pistol = Item("Item_Pistol_Name", "G");
+            ScreenContext screen = inShop ? (ScreenContext)Shop(true, false, laser) : Picker("Select an Item to discard.", false, laser);
+            // The shop's tabs are in the order of the game's codes, C D G H W S, as the picker's are.
+            Unity.OnClick(inShop ? radios[2] : pickTabs[2], () =>
+            {
+                if (inShop) shop.mlEquipmentCards = new List<StatsEquipmentBase> { pistol };
+                else FakeGame.SetField(picker, "mlEquipmentAllowed", new List<WeaponInfo> { new WeaponInfo(pistol) });
+                FakeGame.SetField(inShop ? (object)shop : picker, "mlAllowedCodes", new List<string> { "G" });
+            });
+            Navigator.SetContext(screen, announce: false);
+            Assert.True(Navigator.FocusKey("tabG", speak: false));
+            TakeSpeech();
+            AccessController.InjectKey(KeyCode.Return, false, false);
+            for (int i = 0; i < 10; i++)
+            {
+                Wait(0.1f);
+                Navigator.Tick();
+            }
+            Assert.Contains("Gun", Assert.Single(Spoken));
+            Assert.EndsWith(Loc.Get("tab_current"), Navigator.Focused.Speak());
+        }
+
         /// <summary>Where the game allows no tabs, the arrows are not taken and F1 does not name them.</summary>
         [Fact]
         public void LockedPickersHaveNoTabs()

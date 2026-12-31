@@ -547,6 +547,9 @@ namespace CWAccess
         // The files that were gone at the last check: an editor may be about to put the new one in place.
         private static readonly HashSet<string> away = new HashSet<string>();
 
+        // The language "auto" last chose: when its file cannot be read or is gone, English is used until it is back.
+        private static string autoCode;
+
         // The files the texts in use come from, to name them when one of their lines is skipped.
         private static string activePath;
         private static string customPath;
@@ -585,6 +588,7 @@ namespace CWAccess
             // A fresh start, also between tests: the computer's own language again.
             SystemLanguageOverride = null;
             nextWatch = 0f;
+            autoCode = null;
             lastRead.Clear();
             stamps.Clear();
             held.Clear();
@@ -596,6 +600,7 @@ namespace CWAccess
         {
             setting = string.IsNullOrEmpty(languageSetting) ? "auto" : languageSetting;
             string code = Resolve(setting);
+            if (IsAuto(setting) && code != "en") autoCode = code;
             Skipped.Clear();
             reportedBroken.Clear();
             activePath = null;
@@ -653,12 +658,18 @@ namespace CWAccess
                 yield return Path.Combine(Path.Combine(modDir, "Languages"), Code + ".txt");
                 yield return Path.Combine(Game.GameText.GameDir(modDir), Code + ".txt");
             }
-            else if (!string.Equals(setting, "en", StringComparison.OrdinalIgnoreCase) && !string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase)
-                && IsFileCode(setting.Trim()))
+            else if (!string.Equals(setting, "en", StringComparison.OrdinalIgnoreCase))
             {
-                // A language chosen before its file existed: it is picked up as soon as the file appears.
-                yield return Path.Combine(Path.Combine(modDir, "Languages"), setting.Trim() + ".txt");
+                // A language chosen before its file existed, or whose file could not be read or went away (also when "auto"
+                // chose it): it is picked up as soon as the file is there.
+                string waiting = IsAuto(setting) ? autoCode : setting.Trim();
+                if (IsFileCode(waiting)) yield return Path.Combine(Path.Combine(modDir, "Languages"), waiting + ".txt");
             }
+        }
+
+        private static bool IsAuto(string languageSetting)
+        {
+            return string.Equals(languageSetting, "auto", StringComparison.OrdinalIgnoreCase);
         }
 
         private static DateTime Stamp(string path)
@@ -989,7 +1000,10 @@ namespace CWAccess
             }
         }
 
-        /// <summary>English and every language file in CWAccess\Languages.</summary>
+        /// <summary>
+        /// English and every language file in CWAccess\Languages. One that another program holds has the name it was last
+        /// read with; one never read is left out, and does not hide the others.
+        /// </summary>
         public static List<Choice> Available()
         {
             var list = new List<Choice> { new Choice { Code = "en", Name = "English" } };
@@ -1002,7 +1016,15 @@ namespace CWAccess
                     {
                         string code = Path.GetFileNameWithoutExtension(path);
                         if (code == "template" || code == "en") continue;
-                        list.Add(new Choice { Code = code, Name = LanguageFile.Load(path).Name });
+                        try
+                        {
+                            list.Add(new Choice { Code = code, Name = LanguageFile.Load(path).Name });
+                        }
+                        catch (Exception e)
+                        {
+                            if (lastRead.TryGetValue(path, out string text)) list.Add(new Choice { Code = code, Name = LanguageFile.FromText(text, path).Name });
+                            else Log.Warn("Language file left out of the list, it cannot be read now: " + path + ": " + e.Message);
+                        }
                     }
                 }
             }
